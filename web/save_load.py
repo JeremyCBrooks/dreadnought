@@ -484,14 +484,14 @@ def _log_from_list(lst: list):
 
 
 def is_mid_mission(engine: Engine) -> bool:
-    """True if any TacticalState is somewhere on the engine's state stack.
+    """True if any TacticalState is somewhere on the engine's state stack, and the run is still live.
 
     Ending the run from here is a death. Losing the connection is not: the
     save made then brings the player back at the helm.
     """
     from ui.tactical_state import TacticalState
 
-    return engine.has_state(TacticalState)
+    return engine.has_state(TacticalState) and _game_over_record(engine) is None
 
 
 def make_death_save_dict(cause: str = "Mission abandoned") -> dict:

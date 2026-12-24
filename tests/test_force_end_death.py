@@ -122,6 +122,28 @@ def test_end_game_mid_mission_marks_save_as_dead(client):
     assert saved.get("dead") is True
 
 
+@pytest.mark.parametrize("ending", ["abandoned", "dying"])
+def test_end_game_on_a_run_that_is_already_over_deletes_the_save(client, ending):
+    """The mission is still on the stack under "MISSION ABANDONED" and the death fade, but there is no run to lose."""
+    from tests.conftest import enter_mission, new_game
+    from ui.confirm_quit_state import ConfirmQuitState
+
+    _register_login(client)
+    client.post("/api/new-game", json={})
+    engine, _ = new_game(1)
+    mission = enter_mission(engine, "starbase")
+    if ending == "abandoned":
+        engine.push_state(ConfirmQuitState(abandon=True))
+        engine.current_state.on_confirm(engine)
+        assert isinstance(engine.current_state, GameOverState)
+    else:
+        mission._handle_player_death(engine, "Eaten")
+    gm.register("alice", engine)
+
+    assert client.post("/api/end-game").status_code == 200
+    assert client.get("/api/my-game").json()["exists"] is False
+
+
 def test_end_game_strategic_still_deletes_save(client):
     """When NOT mid-mission, /api/end-game continues to delete the save."""
     from ui.strategic_state import StrategicState
