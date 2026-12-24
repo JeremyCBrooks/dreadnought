@@ -19,11 +19,11 @@ class ConfirmQuitState(ConfirmDialogState):
         self.confirm_label = "[Y] Yes, abandon" if abandon else "[Y] Yes, exit"
 
     def body(self, engine: Engine) -> list[DialogLine]:
-        """Say what quitting costs: the server deletes the save, and the desktop game never had one."""
+        """Say what confirming costs: the whole run, and on the server the save with it."""
         from data.colors import GRAY, HP_RED
 
         if self.abandon:
-            return []
+            return [("This ends the whole run, not just the mission.", HP_RED)]
         if engine.on_quit:
             return [
                 ("Your save will be deleted permanently.", HP_RED),

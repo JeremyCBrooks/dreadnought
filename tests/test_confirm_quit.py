@@ -119,6 +119,9 @@ class TestConfirmQuitDialogText:
         assert "This run will be lost." in shown
         assert "save" not in shown and "tab" not in shown
 
+    def test_abandoning_a_mission_warns_that_it_ends_the_run(self):
+        assert "This ends the whole run, not just the mission." in self._on_screen(ConfirmQuitState(abandon=True))
+
     def test_abandoning_a_mission_does_not_mention_the_save(self):
         assert "save" not in self._on_screen(ConfirmQuitState(abandon=True), on_quit=lambda: None)
 
