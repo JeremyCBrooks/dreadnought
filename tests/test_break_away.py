@@ -3,10 +3,13 @@
 from __future__ import annotations
 
 from types import SimpleNamespace
+from unittest.mock import patch
 
+import pytest
 import tcod.event
 
 from engine.game_state import Engine
+from engine.keys import move_keys
 from game.entity import Entity
 from game.interdiction import BREAK_AWAY_HULL_DAMAGE, Interdiction
 from game.ship import Ship
@@ -89,17 +92,59 @@ def test_navigating_while_hard_docked_asks_before_doing_anything():
 
 
 def test_declining_leaves_everything_as_it_was():
-    for key in (K.N, K.ESCAPE):
-        engine, strategic, interdiction = _interdicted_game()
-        _navigate_east(engine)
+    engine, strategic, interdiction = _interdicted_game()
+    _navigate_east(engine)
 
+    engine.current_state.ev_key(engine, FakeEvent(K.ESCAPE))
+
+    assert engine.current_state is strategic
+    assert engine.galaxy.current_system == "Here"
+    assert engine.ship.fuel == 5
+    assert engine.ship.hull == 10
+    assert interdiction.resolved is False
+
+
+@pytest.mark.parametrize("key", sorted(move_keys()))
+def test_the_key_that_steers_the_ship_never_answers_the_prompt(key):
+    """The prompt opens on a movement key, and Y and N are two of them: held or tapped twice, it must stay open."""
+    engine, _, interdiction = _interdicted_game()
+    _navigate_east(engine)
+
+    for _ in range(3):
         engine.current_state.ev_key(engine, FakeEvent(key))
 
-        assert engine.current_state is strategic
-        assert engine.galaxy.current_system == "Here"
-        assert engine.ship.fuel == 5
-        assert engine.ship.hull == 10
-        assert interdiction.resolved is False
+    assert isinstance(engine.current_state, BreakAwayState)
+    assert engine.ship.hull == 10
+    assert interdiction.resolved is False
+
+
+def test_holding_y_to_steer_up_left_leaves_the_prompt_open():
+    """The same through the real input loop, which acts on every repeated keydown."""
+    import asyncio
+
+    from web.key_map import WebKeyEvent
+
+    engine, _, interdiction = _interdicted_game()
+    there = engine.galaxy.systems["There"]
+    there.gx, there.gy = -1, -1  # up-left of Here
+    events: asyncio.Queue = asyncio.Queue()
+    for event in (*[WebKeyEvent(sym=K.Y, type="keydown")] * 5, WebKeyEvent(sym=K.Y, type="keyup"), None):
+        events.put_nowait(event)
+
+    async def ignore_frame(frame: dict) -> None:
+        pass
+
+    with patch("ui.viewport_renderer.render_viewport"), patch.object(StrategicState, "on_render"):
+        asyncio.run(engine.run_async(ignore_frame, events))
+
+    assert isinstance(engine.current_state, BreakAwayState)
+    assert engine.ship.hull == 10
+    assert interdiction.resolved is False
+
+
+def test_the_prompt_is_answered_with_the_keys_it_names():
+    assert "[ENTER]" in BreakAwayState.confirm_label
+    assert "[ESC]" in BreakAwayState.cancel_label
 
 
 def test_other_keys_do_not_break_away():
@@ -143,7 +188,7 @@ def test_prompt_warns_when_the_dreadnought_core_is_aboard():
 
 
 def test_prompt_draws_its_title_warning_and_both_choices_inside_the_box():
-    from unittest.mock import MagicMock, patch
+    from unittest.mock import MagicMock
 
     engine, _, _ = _interdicted_game()
     _navigate_east(engine)
@@ -154,7 +199,12 @@ def test_prompt_draws_its_title_warning_and_both_choices_inside_the_box():
 
     box_x, _, box_w, _ = console.draw_rect.call_args.args
     printed = {c.kwargs["string"]: c.kwargs["x"] for c in console.print.call_args_list}
-    for line in ("HARD-DOCKED", "[Y] Break away", "[N] No, stay", *(t for t, _ in engine.current_state.body(engine))):
+    for line in (
+        "HARD-DOCKED",
+        "[ENTER] Break away",
+        "[ESC] No, stay",
+        *(t for t, _ in engine.current_state.body(engine)),
+    ):
         assert line in printed
         assert box_x < printed[line] and printed[line] + len(line) < box_x + box_w
 
@@ -185,7 +235,7 @@ def test_no_prompt_once_the_interdiction_is_resolved():
 
 def _break_away(engine: Engine) -> None:
     _navigate_east(engine)
-    engine.current_state.ev_key(engine, FakeEvent(K.Y))
+    engine.current_state.ev_key(engine, FakeEvent(K.RETURN))
 
 
 def test_breaking_away_travels_to_the_chosen_system_for_normal_fuel():

@@ -12,10 +12,12 @@ if TYPE_CHECKING:
 
 
 class BreakAwayState(ConfirmDialogState):
-    """Pushed when the player navigates while hard-docked. Y breaks away, N/ESC stays."""
+    """Pushed when the player navigates while hard-docked. ENTER breaks away, ESC stays."""
 
     title = "HARD-DOCKED"
-    confirm_label = "[Y] Break away"
+    confirm_label = "[ENTER] Break away"
+    cancel_label = "[ESC] No, stay"
+    opened_by_steering = True
 
     def __init__(self, strategic: StrategicState, dest_name: str) -> None:
         self.strategic = strategic

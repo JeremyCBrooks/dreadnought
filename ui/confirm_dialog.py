@@ -17,12 +17,17 @@ class ConfirmDialogState(State):
 
     Subclasses set the labels and implement ``on_confirm``; ``body`` adds
     explanatory lines between the title and the choices.
+
+    Y and N also steer, so a dialog that opens on a movement key must set
+    ``opened_by_steering``: held down or tapped twice, the key that opened it
+    would answer it unread. Such a dialog takes ENTER and ESC instead.
     """
 
     title: str = ""
     confirm_label: str = "[Y] Yes"
     cancel_label: str = "[N] No, stay"
     min_width: int = 27
+    opened_by_steering: bool = False
 
     def body(self, engine: Engine) -> list[DialogLine]:
         """Lines of (text, colour) shown under the title."""
@@ -34,12 +39,14 @@ class ConfirmDialogState(State):
     def ev_key(self, engine: Engine, event: Any) -> bool:
         import tcod.event
 
-        key = event.sym
-        K = tcod.event.KeySym
+        from engine.keys import cancel_keys, confirm_keys
 
-        if key == K.Y:
+        K = tcod.event.KeySym
+        yes, no = (confirm_keys(), set()) if self.opened_by_steering else ({K.Y}, {K.N})
+
+        if event.sym in yes:
             self.on_confirm(engine)
-        elif key == K.N or key == K.ESCAPE:
+        elif event.sym in no | cancel_keys():
             engine.pop_state()
         return True  # consume all other keys
 
