@@ -124,7 +124,7 @@ class TacticalState(State):
         self._layout = _layout(engine)
         layout = self._layout
         loc_type = self.location.loc_type if self.location else "derelict"
-        from game.creatures import community_of
+        from game.creatures import community_of, restore_accounts
 
         community = community_of(self.location) if self.location else None
         community_name = community.name if community else None
@@ -193,6 +193,10 @@ class TacticalState(State):
                 "pristine_entities": list(game_map.entities),
             }
             self._replay_changes(game_map, engine.area_cache[key])
+
+        accounts = getattr(self.location, "accounts", None)
+        if accounts is not None:
+            restore_accounts(game_map, accounts)
 
         if not rooms:
             engine.game_map = game_map

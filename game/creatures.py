@@ -115,6 +115,24 @@ def offer_service(engine: Engine, creature: Entity) -> int:
     return _SERVICES[creature.ai_config["service"]](engine, creature)
 
 
+def update_account(game_map: GameMap, creature: Entity, **entries: int) -> None:
+    """Change what *creature* has left to give (a medic's charges, a trader's credit).
+
+    The place keeps the account, not the creature: its residents are replaced
+    on every visit, and the next one to do the same job takes over the books.
+    """
+    creature.ai_config.update(entries)
+    game_map.accounts.setdefault(creature.ai_config["species"], {}).update(entries)
+
+
+def restore_accounts(game_map: GameMap, accounts: dict[str, dict[str, int]]) -> None:
+    """Keep this visit's accounts in *accounts*, and give the residents what earlier visits left in them."""
+    game_map.accounts = accounts
+    for creature in game_map.entities:
+        if creature.ai is not None:
+            creature.ai_config.update(accounts.get(creature.ai_config.get("species"), {}))
+
+
 def _heal(engine: Engine, medic: Entity) -> int:
     fighter = engine.player.fighter
     if fighter.hp >= fighter.max_hp:
@@ -125,7 +143,7 @@ def _heal(engine: Engine, medic: Entity) -> int:
         return 0
     healed = min(medic.ai_config.get("service_strength", 5), fighter.max_hp - fighter.hp)
     fighter.hp += healed
-    medic.ai_config["charges"] -= 1
+    update_account(engine.game_map, medic, charges=medic.ai_config["charges"] - 1)
     engine.message_log.add_message(f"The {medic.name} patches you up. (+{healed} HP)", INTERACT_SAFE)
     return 1
 

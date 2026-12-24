@@ -41,6 +41,8 @@ class GameMap:
         self._vacuum_baseline_set: bool = False
         self.biome: str | None = None
         self.debug_visible_all: bool = False
+        # Species -> what that service creature has left to give here (see game.creatures.update_account)
+        self.accounts: dict[str, dict[str, int]] = {}
         # Turn-scoped FOV cache for AI vision (cleared each turn)
         self._fov_cache: dict[tuple[int, int, int], np.ndarray] = {}
         # Lighting

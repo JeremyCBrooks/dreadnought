@@ -182,7 +182,8 @@ def perform_area_scan(engine: Engine, entity: Entity, *, scanner: Entity | None 
         engine.message_log.add_message(f"The {scanner.name} is disabled junk.", INTERACT_EMPTY)
         return None
 
-    # Consume one use
+    # Consume one use, noting how many there were (a trader pays less for a used one)
+    scanner.item.setdefault("max_uses", uses)
     scanner.item["uses"] = uses - 1
 
     scan_range = scanner.item.get("range", 8)

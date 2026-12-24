@@ -6,6 +6,8 @@ from typing import TYPE_CHECKING, Any
 
 from data.colors import DARK_GRAY, DIALOG_BG, GRAY, HEADER_TEXT, HEADER_TITLE, INTERACT_LOOT, WARNING, WHITE
 from engine.game_state import State
+from game.creatures import update_account
+from game.trade import list_price, sale_value
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -14,16 +16,11 @@ if TYPE_CHECKING:
 _COLUMNS = ("sell", "buy")
 
 
-def _value(name: str) -> int:
-    from data.items import TRADE_VALUES
-
-    return TRADE_VALUES.get(name, 1)
-
-
 class TradeState(State):
     """Two lists: your pack on the left (sell), the trader's stock on the right (buy).
 
-    Credit lives on the trader, so it is still there when you come back.
+    Credit is kept by the place (see game.creatures.update_account), so it is
+    still there when you come back.
     """
 
     def __init__(self, trader: Entity) -> None:
@@ -42,7 +39,7 @@ class TradeState(State):
         return self.trader.ai_config.get("stock", [])
 
     def sell(self, engine: Engine, index: int) -> None:
-        """Hand over the item at *index* of the player's pack for its trade value in credit."""
+        """Hand over the item at *index* of the player's pack for what it is worth in its present state."""
         player = engine.player
         if not 0 <= index < len(player.inventory):
             return
@@ -53,8 +50,8 @@ class TradeState(State):
             player.loadout.unequip(item)
             recalc_melee_power(player)
         player.inventory.remove(item)
-        value = _value(item.name)
-        self.trader.ai_config["credit"] = self.credit + value
+        value = sale_value(item)
+        update_account(engine.game_map, self.trader, credit=self.credit + value)
         engine.message_log.add_message(f"Sold the {item.name} for {value} credit.", INTERACT_LOOT)
 
     def buy(self, engine: Engine, index: int) -> None:
@@ -62,7 +59,7 @@ class TradeState(State):
         if not 0 <= index < len(self.stock):
             return
         name = self.stock[index]
-        price = _value(name)
+        price = list_price(name)
         if price > self.credit:
             engine.message_log.add_message(f"Not enough credit for the {name} ({price} needed).", WARNING)
             return
@@ -73,7 +70,7 @@ class TradeState(State):
         from game.factories import build_item_entity
 
         engine.player.inventory.append(build_item_entity(item_definition(name)))
-        self.trader.ai_config["credit"] = self.credit - price
+        update_account(engine.game_map, self.trader, credit=self.credit - price)
         engine.message_log.add_message(f"Bought a {name} for {price} credit.", INTERACT_LOOT)
 
     # ---- input ----
@@ -121,8 +118,8 @@ class TradeState(State):
 
         col_w = (bw - 6) // 2
         columns = (
-            ("YOUR PACK (sell)", "sell", [(item.name, _value(item.name)) for item in engine.player.inventory]),
-            ("STOCK (buy)", "buy", [(name, _value(name)) for name in self.stock]),
+            ("YOUR PACK (sell)", "sell", [(item.name, sale_value(item)) for item in engine.player.inventory]),
+            ("STOCK (buy)", "buy", [(name, list_price(name)) for name in self.stock]),
         )
         for c, (heading, column, rows) in enumerate(columns):
             x = bx + 2 + c * (col_w + 2)

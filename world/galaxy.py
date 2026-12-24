@@ -60,6 +60,8 @@ class Location:
         # Items lying here (or held by a creature that would leave them behind)
         # that the place was not generated with.
         self.left_items: list[Entity] = []
+        # What the medics and traders here have left to give, by species.
+        self.accounts: dict[str, dict[str, int]] = {}
 
 
 class StarSystem:

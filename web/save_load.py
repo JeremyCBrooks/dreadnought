@@ -288,6 +288,7 @@ def _galaxy_to_dict(galaxy) -> dict | None:
                     "tile_changes": [list(change) for change in loc.tile_changes],
                     "consumed_entities": list(loc.consumed_entities),
                     "left_items": [_entity_to_dict(item) for item in loc.left_items],
+                    "accounts": {species: dict(account) for species, account in loc.accounts.items()},
                     "system_name": loc.system_name,
                     "wreck": _wreck_to_dict(loc.wreck),
                 }
@@ -349,6 +350,7 @@ def _galaxy_from_dict(d: dict | None):
             loc.tile_changes = [tuple(change) for change in loc_data.get("tile_changes", [])]
             loc.consumed_entities = list(loc_data.get("consumed_entities", []))
             loc.left_items = [_entity_from_dict(item) for item in loc_data.get("left_items", [])]
+            loc.accounts = {species: dict(account) for species, account in loc_data.get("accounts", {}).items()}
             locations.append(loc)
             galaxy._used_names.add(loc_data["name"])
 
