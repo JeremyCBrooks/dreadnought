@@ -35,18 +35,15 @@ class TitleState(State):
         if event.sym in cancel_keys():
             return False
 
-        from game.ship import Ship
+        from game.new_run import start_run
         from ui.strategic_state import StrategicState
-        from world.galaxy import Galaxy
 
-        galaxy = Galaxy()
-        engine.ship = Ship()
-        engine.ship.generate_interior(galaxy.seed)
-        engine.galaxy = galaxy
-        import debug
+        start_run(engine)
+        if engine.on_quit is None:  # the desktop game: on the server, runs start as the portal's do
+            import debug
 
-        debug.seed_ship_cargo(engine)
-        engine.switch_state(StrategicState(galaxy))
+            debug.seed_ship_cargo(engine)
+        engine.switch_state(StrategicState(engine.galaxy))
         return True
 
     def on_render(self, console: Any, engine: Engine) -> None:

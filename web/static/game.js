@@ -169,6 +169,22 @@ function _buildWsUrl() {
 
 let ws = null;
 
+// ── Seed display ──────────────────────────────────────────────────────────────
+
+const seedBar = document.getElementById("seed-bar"); // absent in watch mode
+const seedValue = document.getElementById("seed-value");
+
+// Show the current run's seed, or hide the bar between runs (null).
+function showSeed(seed) {
+  if (!seedBar || !seedValue) return;
+  seedValue.textContent = seed ?? "";
+  seedBar.style.display = seed === null ? "none" : "block";
+}
+
+document.getElementById("seed-copy")?.addEventListener("click", () => {
+  navigator.clipboard.writeText(seedValue.textContent);
+});
+
 function connect() {
   ws = new WebSocket(_buildWsUrl());
   status.textContent = "Connecting…";
@@ -186,18 +202,8 @@ function connect() {
     }
     if (msg.type === "full") {
       initCanvas(msg.w, msg.h);
-      if (msg.seed !== undefined) {
-        const bar = document.getElementById("seed-bar");
-        const val = document.getElementById("seed-value");
-        if (bar && val) {
-          val.textContent = msg.seed;
-          bar.style.display = "block";
-          document.getElementById("seed-copy")?.addEventListener("click", () => {
-            navigator.clipboard.writeText(String(msg.seed));
-          }, { once: true });
-        }
-      }
     }
+    if (msg.seed !== undefined) showSeed(msg.seed);
     applyTiles(msg.tiles);
   };
 

@@ -174,6 +174,7 @@ class Engine:
 
         console = tcod.console.Console(self.CONSOLE_WIDTH, self.CONSOLE_HEIGHT, order="F")
         prev_tiles = None
+        shown_seed: int | None = None
 
         while True:
             console.clear()
@@ -185,8 +186,9 @@ class Engine:
             tiles, prev_tiles = serialize_delta(console, prev_tiles)
             msg_type = "full" if is_first else "frame"
             msg: dict = {"type": msg_type, "w": self.CONSOLE_WIDTH, "h": self.CONSOLE_HEIGHT, "tiles": tiles}
-            if is_first and self.galaxy is not None:
-                msg["seed"] = self.galaxy.seed
+            seed = self.galaxy.seed if self.galaxy is not None else None
+            if seed != shown_seed:  # the first frame, or another run (None: between runs)
+                msg["seed"] = shown_seed = seed
             await send_frame(msg)
 
             # Re-render immediately when state changed during render (e.g. drift death).

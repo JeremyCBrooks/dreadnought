@@ -44,20 +44,14 @@ class GameOverState(State):
 
         if event.sym not in confirm_keys():
             return True
+        from game.new_run import clear_run
         from ui.title_state import TitleState
 
         # Unwind the stack first: states beneath this one (a mission left open
         # under an "abandon" dialog) still run their exit code, and that would
         # write the old run's player back over a reset done beforehand.
         engine.reset_to_state(TitleState())
-        engine.saved_player = None
-        engine.mission_loadout = []
-        engine.area_cache.clear()
-        engine.active_effects.clear()
-        engine.suit = None
-        engine.environment = None
-        engine.ship = None
-        engine.galaxy = None
+        clear_run(engine)
         return True
 
     def on_render(self, console: Any, engine: Engine) -> None:

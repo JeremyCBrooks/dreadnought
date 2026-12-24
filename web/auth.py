@@ -151,14 +151,11 @@ async def new_game(body: dict, session_token: str | None = Cookie(default=None))
             raise HTTPException(400, "seed must be an integer")
 
     from engine.game_state import Engine
-    from game.ship import Ship
+    from game.new_run import start_run
     from web.save_load import engine_to_dict
-    from world.galaxy import Galaxy
 
     engine = Engine()
-    engine.galaxy = Galaxy(seed=seed)
-    engine.ship = Ship()
-    engine.ship.generate_interior(engine.galaxy.seed)
+    start_run(engine, seed)
     state_json = json.dumps(engine_to_dict(engine))
     await db.save_game(user["id"], state_json)
 
