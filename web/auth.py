@@ -169,41 +169,43 @@ async def new_game(body: dict, session_token: str | None = Cookie(default=None))
 async def end_game(session_token: str | None = Cookie(default=None)):
     user = await _require_auth(session_token)
 
-    session = game_manager.get(user["username"])
-    treat_as_death = False
-    if session is not None:
-        import asyncio
+    # A connection still being set up finishes first, so there is a session here to end.
+    async with game_manager.lock(user["username"]):
+        session = game_manager.get(user["username"])
+        treat_as_death = False
+        if session is not None:
+            import asyncio
 
-        from web.save_load import is_mid_mission, make_death_save_dict
+            from web.save_load import is_mid_mission, make_death_save_dict
 
-        treat_as_death = is_mid_mission(session.engine)
+            treat_as_death = is_mid_mission(session.engine)
 
-        # Force-terminate an active session: redirect watchers then cancel the game loop.
-        session.force_end = True
-        for q in list(session.watcher_queues):
-            await q.put(game_manager.PORTAL_REDIRECT)
-        if session._gather_task is not None and not session._gather_task.done():
-            session._gather_task.cancel()
-            # Await the cancellation so the websocket's finally block runs
-            # (and calls game_manager.unregister) before we return - otherwise
-            # an immediate /api/new-game sees a stale active session and 409s.
-            try:
-                await session._gather_task
-            except (asyncio.CancelledError, Exception):
-                pass
-        else:
-            # Task already done (player disconnected before End Game was clicked).
-            # The websocket's finally block already ran with force_end=False, so
-            # game_manager.unregister was never called - do it explicitly now.
-            game_manager.unregister(user["username"])
+            # Force-terminate an active session: redirect watchers then cancel the game loop.
+            session.force_end = True
+            for q in list(session.watcher_queues):
+                await q.put(game_manager.PORTAL_REDIRECT)
+            if session._gather_task is not None and not session._gather_task.done():
+                session._gather_task.cancel()
+                # Await the cancellation so the websocket's finally block runs
+                # (and calls game_manager.unregister) before we return - otherwise
+                # an immediate /api/new-game sees a stale active session and 409s.
+                try:
+                    await session._gather_task
+                except (asyncio.CancelledError, Exception):
+                    pass
+            else:
+                # Task already done (player disconnected before End Game was clicked).
+                # The websocket's finally block already ran with force_end=False, so
+                # game_manager.unregister was never called - do it explicitly now.
+                game_manager.unregister(user["username"])
 
-        if treat_as_death:
-            # Mid-mission abandon = death. Rewrite save instead of deleting,
-            # so on reconnect the player lands in GameOverState.
-            await db.save_game(user["id"], json.dumps(make_death_save_dict()))
-            return {"message": "Mission abandoned"}
+            if treat_as_death:
+                # Mid-mission abandon = death. Rewrite save instead of deleting,
+                # so on reconnect the player lands in GameOverState.
+                await db.save_game(user["id"], json.dumps(make_death_save_dict()))
+                return {"message": "Mission abandoned"}
 
-    await db.delete_game(user["id"])
+        await db.delete_game(user["id"])
     return {"message": "Game ended"}
 
 

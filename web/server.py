@@ -30,15 +30,16 @@ async def _evict_idle_sessions(ttl_seconds: float = _IDLE_TTL_SECONDS) -> None:
     from web.save_load import is_mid_mission, make_death_save_dict
 
     for username in game_manager.get_idle_usernames(ttl_seconds):
-        session = game_manager.get(username)
-        if session is None:
-            continue
-        if is_mid_mission(session.engine):
-            user = await db.get_user_by_name(username)
-            if user is not None:
-                state_json = json.dumps(make_death_save_dict("Disconnected too long"))
-                await db.save_game(user["id"], state_json)
-        game_manager.unregister(username)
+        async with game_manager.lock(username):
+            session = game_manager.get(username)
+            if session is None or session.connected:  # ended, or back, since the list was made
+                continue
+            if is_mid_mission(session.engine):
+                user = await db.get_user_by_name(username)
+                if user is not None:
+                    state_json = json.dumps(make_death_save_dict("Disconnected too long"))
+                    await db.save_game(user["id"], state_json)
+            game_manager.unregister(username)
 
 
 async def _idle_cleanup_loop() -> None:
@@ -105,6 +106,42 @@ async def health() -> dict[str, str]:
 # ── Player WebSocket ──────────────────────────────────────────────────────────
 
 
+async def _open_session(ws: WebSocket, username: str, user_id: int) -> game_manager.GameSession | None:
+    """Accept *ws* and attach it to the player's game, or turn it away and return None.
+
+    Call with the player's lock held. The session only counts as connected
+    once the socket is accepted, so a client that drops first leaves it free.
+    """
+    session = game_manager.get(username)
+    if session is not None:
+        if session.connected:
+            # Genuine duplicate - already playing.
+            await ws.close(code=1008)
+            return None
+        # Reconnect: reuse the in-memory engine.
+        await ws.accept()
+    else:
+        # New connection: load save from DB.
+        saved = await db.load_game(user_id)
+        await ws.accept()
+        if saved is None:
+            await ws.send_json({"type": "portal_redirect"})
+            await ws.close()
+            return None
+
+        from engine.game_state import Engine
+        from web.save_load import dict_to_engine
+
+        engine = Engine()
+        dict_to_engine(saved, engine)
+        session = game_manager.register(username, engine)
+
+    session.connected = True
+    session.idle_since = None
+    session.force_end = False
+    return session
+
+
 @app.websocket("/ws")
 async def game_session(ws: WebSocket) -> None:
     token = ws.cookies.get("session_token", "")
@@ -116,41 +153,8 @@ async def game_session(ws: WebSocket) -> None:
     username: str = user["username"]
     user_id: int = user["id"]
 
-    existing = game_manager.get(username)
-    if existing is not None:
-        if existing.connected:
-            # Genuine duplicate - already playing.
-            await ws.close(code=1008)
-            return
-        # Reconnect: reuse the in-memory engine.
-        engine = existing.engine
-        session = existing
-        session.connected = True
-        session.idle_since = None
-        session.force_end = False
-    else:
-        # New connection: load save from DB.
-        saved = await db.load_game(user_id)
-        if saved is None:
-            await ws.accept()
-            await ws.send_json({"type": "portal_redirect"})
-            await ws.close()
-            return
-
-        from engine.game_state import Engine
-        from web.save_load import dict_to_engine
-
-        engine = Engine()
-        dict_to_engine(saved, engine)
-        session = game_manager.register(username, engine)
-        session.connected = True
-
     def _quit_to_portal() -> None:
         raise QuitToPortal()
-
-    engine.on_quit = _quit_to_portal
-
-    await ws.accept()
 
     input_queue: asyncio.Queue = asyncio.Queue()
 
@@ -188,8 +192,15 @@ async def game_session(ws: WebSocket) -> None:
     async def _run() -> None:
         await asyncio.gather(engine.run_async(send_frame, input_queue), receive_loop())
 
-    assert session._gather_task is None or session._gather_task.done()
-    session._gather_task = asyncio.create_task(_run())
+    async with game_manager.lock(username):
+        session = await _open_session(ws, username, user_id)
+        if session is None:
+            return
+        engine = session.engine
+        engine.on_quit = _quit_to_portal
+        assert session._gather_task is None or session._gather_task.done()
+        # Started under the lock, so that End Game always finds a task to cancel.
+        session._gather_task = asyncio.create_task(_run())
     try:
         await session._gather_task
     except asyncio.CancelledError:
@@ -217,8 +228,10 @@ async def game_session(ws: WebSocket) -> None:
             session.idle_since = datetime.now(UTC)
             for q in session.watcher_queues:
                 await q.put(None)
-            state_json = json.dumps(engine_to_dict(engine))
-            await db.save_game(user_id, state_json)
+            async with game_manager.lock(username):
+                # The run may have been ended while this waited its turn; don't bring it back.
+                if game_manager.get(username) is session:
+                    await db.save_game(user_id, json.dumps(engine_to_dict(engine)))
 
 
 # ── Watch WebSocket ───────────────────────────────────────────────────────────

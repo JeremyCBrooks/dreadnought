@@ -6,6 +6,7 @@ import asyncio
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from typing import TYPE_CHECKING
+from weakref import WeakValueDictionary
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -46,6 +47,19 @@ class GameSession:
 
 # Module-level registry: username → GameSession
 _sessions: dict[str, GameSession] = {}
+
+# username → lock, for as long as anyone holds or waits for it.
+_locks: WeakValueDictionary[str, asyncio.Lock] = WeakValueDictionary()
+
+
+def lock(username: str) -> asyncio.Lock:
+    """The lock to hold while starting, ending or saving a player's session.
+
+    Each of those checks the registry and then waits on the database, so
+    without it a second request could act on a session or save that the first
+    is about to replace - and bring back a finished run.
+    """
+    return _locks.setdefault(username, asyncio.Lock())
 
 
 def register(username: str, engine: Engine) -> GameSession:
