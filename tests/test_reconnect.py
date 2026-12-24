@@ -134,48 +134,6 @@ def test_duplicate_connected_session_rejected(client):
 
 
 @pytest.mark.asyncio
-async def test_idle_eviction_mid_mission_saves_death(tmp_path, monkeypatch):
-    """Idle-evicting a mid-mission session must write a death record."""
-    import json
-    from datetime import UTC, datetime, timedelta
-
-    from ui.tactical_state import TacticalState
-    from web.server import _evict_idle_sessions
-
-    monkeypatch.setattr(db, "DB_PATH", tmp_path / "test.db")
-    await db.init_db()
-    gm._sessions.clear()
-
-    # Create a user and a game save
-    from engine.game_state import Engine
-    from web.save_load import engine_to_dict
-
-    await db.create_user("bob", "hashed")
-    user = await db.get_user_by_name("bob")
-    engine = Engine()
-    await db.save_game(user["id"], json.dumps(engine_to_dict(engine)))
-
-    # Register a mid-mission session, already idle past TTL
-    session = gm.register("bob", engine)
-    session.engine._state_stack.append(TacticalState.__new__(TacticalState))
-    session.connected = False
-    session.idle_since = datetime.now(UTC) - timedelta(seconds=10)
-
-    await _evict_idle_sessions(ttl_seconds=5)
-
-    try:
-        # Session must be unregistered
-        assert gm.get("bob") is None
-
-        # Save must be a death record
-        saved = await db.load_game(user["id"])
-        assert saved is not None
-        assert saved.get("dead") is True
-    finally:
-        gm._sessions.clear()
-
-
-@pytest.mark.asyncio
 async def test_idle_eviction_strategic_does_not_overwrite_save(tmp_path, monkeypatch):
     """Idle-evicting a strategic (non-mission) session leaves the existing save."""
     import json

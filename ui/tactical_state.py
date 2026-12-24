@@ -205,6 +205,9 @@ class TacticalState(State):
                 engine.pop_state()
             return
 
+        if self.location is not None:
+            self.location.visited = True
+
         px, py = rooms[0].center
         player = new_player(px, py)
         self._restore_player_from_saved(player, engine)

@@ -19,7 +19,7 @@ DREADNOUGHT_SYSTEM_NAME = "Dreadnought"
 DREADNOUGHT_LOCATION_NAME = "The Dreadnought"
 
 # Rings (grid distance from home) that each hold one navigation unit.
-_NAV_UNIT_RINGS = range(1, 7)
+NAV_UNIT_RINGS = range(1, 7)
 
 # 8 cardinal/diagonal direction vectors
 _DIRECTIONS = [
@@ -193,10 +193,10 @@ class Galaxy:
         derelict, and the game can't be won a unit short, so that ring's unit
         goes further out. Past the last ring any missing unit is handed out.
         """
-        missing = [r for r in _NAV_UNIT_RINGS if r not in self._nav_unit_rings]
+        missing = [r for r in NAV_UNIT_RINGS if r not in self._nav_unit_rings]
         if ring in missing:
             return ring
-        beyond = ring > _NAV_UNIT_RINGS[-1]
+        beyond = ring > NAV_UNIT_RINGS[-1]
         return next((r for r in missing if beyond or (r < ring and self._ring_is_full(r))), None)
 
     def _ring_is_full(self, ring: int) -> bool:

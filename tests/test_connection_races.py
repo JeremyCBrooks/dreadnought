@@ -4,16 +4,18 @@ from __future__ import annotations
 
 import asyncio
 import json
-from datetime import UTC, datetime, timedelta
+from datetime import timedelta
 
 import pytest
 import pytest_asyncio
 
 import web.db as db
 import web.game_manager as gm
+from engine.game_state import Engine
 from tests.conftest import new_game
+from ui.strategic_state import StrategicState
 from web.auth import end_game
-from web.save_load import engine_to_dict
+from web.save_load import dict_to_engine, engine_to_dict
 from web.server import _evict_idle_sessions, game_session
 
 pytestmark = pytest.mark.asyncio
@@ -180,40 +182,65 @@ async def test_a_tab_that_drops_while_connecting_does_not_lock_the_player_out(pl
     assert ws.accepted
 
 
-async def _idle_mid_mission_session():
-    from tests.conftest import enter_mission
+async def _play_until_the_tab_closes(token: str, loot: str) -> gm.GameSession:
+    """Connect, go on a mission, pick up *loot*, then close the tab there and leave it past the idle limit."""
+    from tests.conftest import enter_mission, make_heal_item
 
-    engine, _ = new_game(1)
-    enter_mission(engine, "starbase")
-    session = gm.register("alice", engine)
-    session.idle_since = datetime.now(UTC) - timedelta(hours=1)
+    ws = FakeSocket(token)
+    playing = asyncio.create_task(game_session(ws))
+    await asyncio.sleep(_STEP * 4)
+    session = gm.get("alice")
+    enter_mission(session.engine, "starbase")
+    session.engine.player.inventory.append(make_heal_item(name=loot))
+    session.engine.player.fighter.hp = 3
+    ws.hang_up()
+    await _finish(playing)
+    session.idle_since -= timedelta(hours=1)
     return session
 
 
-async def test_a_player_who_reconnects_as_they_idle_out_gets_one_outcome(player, monkeypatch):
-    """Eviction got there first, so the reconnect finds the death screen, not a game that is about to be dropped."""
+async def _load(user_id: int) -> Engine:
+    engine = Engine()
+    dict_to_engine(await db.load_game(user_id), engine)
+    return engine
+
+
+@pytest.mark.parametrize("gone", ["idled out", "server restarted"])
+async def test_closing_the_tab_mid_mission_never_ends_the_run(player, gone):
+    """Whichever comes first, the player is back at the helm with what they carried and the wounds they had."""
     user_id, token = player
-    session = await _idle_mid_mission_session()
-    gate = Gate(monkeypatch, "save_game")
-    evicting = asyncio.create_task(_evict_idle_sessions(ttl_seconds=5))
-    await gate.reached.wait()
+    await _play_until_the_tab_closes(token, loot="Lucky Med-kit")
+    if gone == "idled out":
+        await _evict_idle_sessions(ttl_seconds=5)
+    else:
+        gm._sessions.clear()
+    assert gm.get("alice") is None
+
+    loaded = await _load(user_id)
+    assert isinstance(loaded.current_state, StrategicState)
+    assert "Lucky Med-kit" in [item.name for item in loaded.saved_player["inventory"]]
+    assert loaded.saved_player["hp"] == 3
+
+
+async def test_a_run_that_was_over_when_the_tab_closed_stays_over(player):
+    from ui.game_over_state import GameOverState
+
+    user_id, token = player
     ws = FakeSocket(token)
     playing = asyncio.create_task(game_session(ws))
-    await asyncio.sleep(_STEP)
-    gate.open.set()
-    await _finish(evicting)
     await asyncio.sleep(_STEP * 4)
-
-    current = gm.get("alice")
+    session = gm.get("alice")
+    session.engine.push_state(GameOverState(victory=False, cause="Eaten"))
     ws.hang_up()
     await _finish(playing)
-    assert current is not None and current is not session
-    assert (await db.load_game(user_id)).get("dead") is True
+    session.idle_since -= timedelta(hours=1)
+    await _evict_idle_sessions(ttl_seconds=5)
+    assert isinstance((await _load(user_id)).current_state, GameOverState)
 
 
 async def test_a_player_back_before_eviction_reaches_them_is_left_alone(player, monkeypatch):
-    user_id, token = player
-    session = await _idle_mid_mission_session()
+    _, token = player
+    session = await _play_until_the_tab_closes(token, loot="Med-kit")
     monkeypatch.setattr(gm, "get_idle_usernames", lambda ttl: ["alice"])  # listed just before they came back
     ws = FakeSocket(token)
     playing = asyncio.create_task(game_session(ws))
@@ -224,4 +251,3 @@ async def test_a_player_back_before_eviction_reaches_them_is_left_alone(player, 
     ws.hang_up()
     await _finish(playing)
     assert still_there
-    assert (await db.load_game(user_id)).get("dead") is not True

@@ -110,7 +110,7 @@ class TestLocationFocus:
         engine.push_state = lambda s: engine._state_stack.append(s)
         state.ev_key(engine, FakeEvent(_sym("RETURN")))
         assert len(engine._state_stack) == 2
-        assert galaxy.systems["A"].locations[0].visited
+        assert not galaxy.systems["A"].locations[0].visited  # not until the player goes aboard
 
     def test_direction_keys_ignored_in_location_focus(self):
         """Horizontal keys should not navigate systems when focus=locations."""

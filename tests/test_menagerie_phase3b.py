@@ -157,6 +157,59 @@ class TestAdoption:
         assert engine.ship.crew == ["Ship's Cat"]
 
 
+def _reloaded(engine):
+    """The game as it comes back from a save of *engine* made right now."""
+    import json
+
+    from engine.game_state import Engine
+    from web.save_load import dict_to_engine, engine_to_dict
+
+    loaded = Engine()
+    dict_to_engine(json.loads(json.dumps(engine_to_dict(engine))), loaded)
+    return loaded
+
+
+class TestCompanionsInAMissionSave:
+    """A save made mid-mission puts the player at the helm, with whoever walking out would have brought."""
+
+    @staticmethod
+    def _on_mission(*, distance: int = 1, **ai_config):
+        from tests.conftest import enter_mission
+
+        engine, _ = _game()
+        enter_mission(engine, "colony")
+        engine.game_map.entities[:] = [e for e in engine.game_map.entities if e.ai is None]
+        player = engine.player
+        cat = build_enemy(enemy_by_name("Ship's Cat"), player.x + distance, player.y, random.Random(0))
+        cat.ai_config.update(ai_config)
+        engine.game_map.entities.append(cat)
+        return engine, cat
+
+    def test_a_cat_at_your_heels_is_aboard_after_a_reload(self):
+        engine, _ = self._on_mission()
+        assert _reloaded(engine).ship.crew == ["Ship's Cat"]
+
+    def test_saving_does_not_move_the_cat_in_the_live_game(self):
+        engine, cat = self._on_mission()
+        _reloaded(engine)
+        assert cat in engine.game_map.entities
+        assert engine.ship.crew == []
+
+    def test_a_cat_that_walking_out_would_leave_behind_stays_behind(self):
+        for engine, _ in (self._on_mission(distance=6), self._on_mission(wronged=True)):
+            assert _reloaded(engine).ship.crew == []
+
+    def test_a_dead_cat_stays_behind(self):
+        engine, cat = self._on_mission()
+        cat.fighter.hp = 0
+        assert _reloaded(engine).ship.crew == []
+
+    def test_one_cat_is_enough(self):
+        engine, _ = self._on_mission()
+        engine.ship.crew = ["Ship's Cat"]
+        assert _reloaded(engine).ship.crew == ["Ship's Cat"]
+
+
 class TestLifeAboard:
     def test_stowaways_are_waiting_when_you_board(self):
         engine, _ = _game()
@@ -186,6 +239,36 @@ class TestLifeAboard:
         engine.game_map.entities.remove(rats[0])
         engine.pop_state()
         assert engine.ship.stowaways == ["Rat"]
+        assert engine.ship.crew == ["Ship's Cat"]
+
+    def test_a_cat_killed_aboard_does_not_come_back(self):
+        engine, _ = _game()
+        engine.ship.crew = ["Ship's Cat"]
+        enter_ship(engine)
+        cat = next(e for e in engine.game_map.entities if e.ai)
+        cat.fighter.hp = 0
+        engine.game_map.entities.remove(cat)
+        assert _reloaded(engine).ship.crew == []
+        engine.pop_state()
+        assert engine.ship.crew == []
+
+    def test_crew_the_ship_has_no_room_to_show_are_still_crew(self, monkeypatch):
+        engine, _ = _game()
+        engine.ship.crew = ["Ship's Cat"]
+        engine.ship.stowaways = ["Rat"]
+        monkeypatch.setattr("game.shipboard._free_spot", lambda *args: None)
+        enter_ship(engine)
+        engine.pop_state()
+        assert (engine.ship.crew, engine.ship.stowaways) == (["Ship's Cat"], ["Rat"])
+
+    def test_a_save_made_aboard_keeps_the_cat_once(self):
+        engine, _ = _game()
+        engine.ship.crew = ["Ship's Cat"]
+        enter_ship(engine)
+        before = list(engine.game_map.entities)
+        assert _reloaded(engine).ship.crew == ["Ship's Cat"]
+        assert engine.game_map.entities == before  # the live session plays on untouched
+        engine.pop_state()
         assert engine.ship.crew == ["Ship's Cat"]
 
     def test_settling_clears_the_ship_map(self):

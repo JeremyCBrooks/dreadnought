@@ -30,6 +30,17 @@ def _stow_dreadnought_core(engine: Engine, core: Entity) -> None:
     engine.message_log.add_message("Dreadnought core secured in cargo hold.", (255, 50, 50))
 
 
+def nav_unit_hint(engine: Engine) -> str | None:
+    """Where to look for the navigation units still missing, or None if there are none."""
+    from world.galaxy import NAV_UNIT_RINGS
+
+    ship = engine.ship
+    if ship is None or ship.nav_units >= ship.max_nav_units:
+        return None
+    # "Most": a ring with no derelict passes its unit further out (see Galaxy).
+    return f"Navigation units lie aboard derelicts, most within {NAV_UNIT_RINGS[-1]} systems of home."
+
+
 def reveal_dreadnought_if_ready(engine: Engine) -> None:
     """Spawn the Dreadnought system once every nav unit is installed."""
     if engine.ship.nav_units < engine.ship.max_nav_units:

@@ -16,6 +16,7 @@ from data.colors import (
     LOCATION_NAME,
     LOCATION_UNVISITED,
     LOCATION_VISITED,
+    NEUTRAL,
     WARNING,
     WHITE,
     Color,
@@ -191,7 +192,12 @@ class StrategicState(State):
         self.focus = "locations"  # "locations" or "navigation"
 
     def on_enter(self, engine: Engine) -> None:
+        from game.salvage import nav_unit_hint
+
         engine.message_log.add_message("You are aboard your ship.", (180, 180, 220))
+        hint = nav_unit_hint(engine)
+        if hint and not getattr(self.galaxy, "jumps", 0):
+            engine.message_log.add_message(hint, NEUTRAL)
 
     def _connection_by_direction(self) -> dict[tuple[int, int], str]:
         """Map each direction to the connected system name in that direction."""
@@ -261,7 +267,6 @@ class StrategicState(State):
                 if not system.locations:
                     return True
                 loc = system.locations[self.selected]
-                loc.visited = True
                 engine.message_log.add_message(f"Docking at {loc.name}...")
                 from ui.briefing_state import BriefingState
 

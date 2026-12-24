@@ -134,7 +134,7 @@ class TestStrategicNavigation:
         engine.push_state = lambda s: engine._state_stack.append(s)
         state.ev_key(engine, FakeEvent(_sym("RETURN")))
         assert len(engine._state_stack) == 2
-        assert galaxy.systems["TestSystem"].locations[0].visited
+        assert not galaxy.systems["TestSystem"].locations[0].visited  # not until the player goes aboard
 
     def test_confirm_empty_locations_noop(self):
         galaxy = _make_galaxy(num_locations=0)

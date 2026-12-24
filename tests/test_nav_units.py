@@ -273,3 +273,65 @@ class TestNavUnitInDungeon:
                 if e.interactable and e.interactable.get("loot") and e.interactable["loot"].get("type") == "nav_unit"
             ]
             assert not nav_ents, f"Nav unit found with has_nav_unit=False (seed={seed})"
+
+
+class TestHint:
+    """Nothing else on screen says how far to look, so the start of a run and the galaxy map do."""
+
+    @staticmethod
+    def _map_text(engine) -> str:
+        from tests.conftest import render_collecting
+        from ui.galaxy_map_state import GalaxyMapState
+
+        return "\n".join(text for _, _, text, _ in render_collecting(GalaxyMapState(engine.galaxy), engine))
+
+    @staticmethod
+    def _log(engine) -> str:
+        return "\n".join(text for text, _ in engine.message_log.messages)
+
+    def test_a_new_run_opens_with_it(self):
+        from tests.conftest import new_game
+
+        engine, _ = new_game(1)
+        assert "derelicts" in self._log(engine) and "within 6 systems of home" in self._log(engine)
+
+    def test_it_is_not_repeated_once_under_way(self):
+        from engine.game_state import Engine
+        from tests.conftest import new_game
+        from ui.strategic_state import StrategicState
+
+        started, _ = new_game(1)
+        started.galaxy.jumps = 1
+        engine = Engine()
+        engine.galaxy, engine.ship = started.galaxy, started.ship
+        engine.push_state(StrategicState(engine.galaxy))
+        assert "of home" not in self._log(engine)
+
+    def test_the_galaxy_map_shows_it_while_units_are_missing(self):
+        from tests.conftest import new_game
+
+        engine, _ = new_game(1)
+        engine.ship.nav_units = engine.ship.max_nav_units - 1
+        assert "within 6 systems of home" in self._map_text(engine)
+
+    def test_the_galaxy_map_drops_it_once_every_unit_is_installed(self):
+        from tests.conftest import new_game
+
+        engine, _ = new_game(1)
+        engine.ship.nav_units = engine.ship.max_nav_units
+        assert "of home" not in self._map_text(engine)
+
+    def test_it_is_true(self):
+        """Most units, and usually all six, really are that close."""
+        near = total = 0
+        for seed in range(20):
+            galaxy = Galaxy(seed=seed)
+            for name in list(galaxy.systems):
+                galaxy.arrive_at(name)
+            while sum(loc.has_nav_unit for s in galaxy.systems.values() for loc in s.locations) < 6:
+                for name in list(galaxy.systems):
+                    galaxy.arrive_at(name)
+            rings = [abs(s.gx) + abs(s.gy) for s in galaxy.systems.values() for loc in s.locations if loc.has_nav_unit]
+            near += sum(ring <= 6 for ring in rings)
+            total += len(rings)
+        assert near / total > 0.9

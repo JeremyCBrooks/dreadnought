@@ -68,7 +68,8 @@ class GalaxyMapState(State):
     # ------------------------------------------------------------------
 
     def on_render(self, console: Any, engine: Engine) -> None:
-        from data.colors import DIALOG_BG
+        from data.colors import DIALOG_BG, NEUTRAL
+        from game.salvage import nav_unit_hint
 
         cw = engine.CONSOLE_WIDTH
         ch = engine.CONSOLE_HEIGHT
@@ -77,6 +78,9 @@ class GalaxyMapState(State):
         # Header - show current system name in full
         current_name = self.galaxy.current_system
         console.print(x=2, y=1, string=f"GALAXY MAP - {current_name}", fg=(255, 255, 100))
+        hint = nav_unit_hint(engine)
+        if hint:
+            console.print(x=2, y=2, string=hint, fg=NEUTRAL)
         console.print(
             x=2,
             y=ch - 1,

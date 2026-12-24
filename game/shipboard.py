@@ -44,23 +44,33 @@ def take_on_stowaways(engine: Engine, game_map: GameMap, rng: Any) -> None:
             return
 
 
-def adopt_companions(engine: Engine, game_map: GameMap) -> None:
-    """A friendly companion at the player's heels follows them aboard, unless one already has."""
+def companions_at_heel(engine: Engine, game_map: GameMap | None) -> list[Entity]:
+    """Friendly companions close enough to follow the player aboard: one of a kind, and none the ship already has."""
     from game.creatures import temperament_of
     from game.helpers import chebyshev
 
-    if engine.ship is None or engine.player is None:
-        return
+    if engine.ship is None or engine.player is None or game_map is None:
+        return []
     player = engine.player
+    taken = {*engine.ship.crew, *at_large(game_map, "crew")}
+    companions = []
     for creature in _living(game_map):
         cfg = creature.ai_config
         if not cfg.get("adoptable") or cfg.get("wronged") or temperament_of(creature).on_sight != "follow":
             continue
         if chebyshev(creature.x, creature.y, player.x, player.y) > _FOLLOW_ABOARD:
             continue
-        if cfg["species"] in engine.ship.crew:
+        if cfg["species"] in taken:
             continue
-        engine.ship.crew.append(cfg["species"])
+        taken.add(cfg["species"])
+        companions.append(creature)
+    return companions
+
+
+def adopt_companions(engine: Engine, game_map: GameMap) -> None:
+    """A friendly companion at the player's heels follows them aboard, unless one already has."""
+    for creature in companions_at_heel(engine, game_map):
+        engine.ship.crew.append(creature.ai_config["species"])
         game_map.entities.remove(creature)
         game_map.invalidate_entity_index()
         engine.message_log.add_message(
@@ -106,49 +116,60 @@ def _eat_supplies(engine: Engine, species: str, rng: Any) -> None:
 
 
 def welcome_aboard(engine: Engine, game_map: GameMap) -> None:
-    """Put stowaways in the cargo hold and the crew at the player's side as they come aboard."""
-    from data.enemies import enemy_by_name
+    """Put stowaways in the cargo hold and the crew at the player's side as they come aboard.
+
+    Whoever is put on the map comes off the ship's lists until settle_ship_life
+    puts the survivors back, so one that dies aboard stays dead.
+    """
     from game.creatures import start_hunting
-    from game.factories import build_enemy
 
     ship = engine.ship
     if ship is None:
         return
     rng = engine.rng("welcome_aboard")
     hold = next((r for r in (ship.rooms or []) if r.label == "cargo"), None)
-    for species in ship.stowaways:
-        spot = _free_spot(game_map, hold.center if hold else ship.exit_pos, rng)
-        if spot is None:
-            continue
-        creature = build_enemy(enemy_by_name(species), *spot, rng)
-        creature.ai_config["aboard"] = "stowaway"
-        game_map.entities.append(creature)
-        if engine.player is not None:
+    out, ship.stowaways = _bring_out(ship.stowaways, "stowaway", game_map, hold.center if hold else ship.exit_pos, rng)
+    if engine.player is not None:
+        for creature in out:
             start_hunting(engine, creature)
-    ship.stowaways = []
-    for species in ship.crew:
-        anchor = (engine.player.x, engine.player.y) if engine.player else ship.exit_pos
-        spot = _free_spot(game_map, anchor, rng)
-        if spot is None:
-            continue
-        companion = build_enemy(enemy_by_name(species), *spot, rng)
-        companion.ai_config["aboard"] = "crew"
-        game_map.entities.append(companion)
+    anchor = (engine.player.x, engine.player.y) if engine.player else ship.exit_pos
+    _, ship.crew = _bring_out(ship.crew, "crew", game_map, anchor, rng)
     game_map.invalidate_entity_index()
 
 
-def stowaways_at_large(game_map: GameMap | None) -> list[str]:
-    """Species of the stowaways out and alive on *game_map*, who will hide again once the player leaves."""
+def _bring_out(
+    roster: list[str], role: str, game_map: GameMap, near: tuple[int, int] | None, rng: Any
+) -> tuple[list[Entity], list[str]]:
+    """Put each of *roster* on the map by *near*. Returns those now out, and the species there was no room for."""
+    from data.enemies import enemy_by_name
+    from game.factories import build_enemy
+
+    out, no_room = [], []
+    for species in roster:
+        spot = _free_spot(game_map, near, rng)
+        if spot is None:
+            no_room.append(species)
+            continue
+        creature = build_enemy(enemy_by_name(species), *spot, rng)
+        creature.ai_config["aboard"] = role
+        game_map.entities.append(creature)
+        out.append(creature)
+    return out, no_room
+
+
+def at_large(game_map: GameMap | None, role: str) -> list[str]:
+    """Species of the ship's own "stowaway"s or "crew" out and alive on *game_map*."""
     if game_map is None:
         return []
-    return [e.ai_config["species"] for e in _living(game_map) if e.ai_config.get("aboard") == "stowaway"]
+    return [e.ai_config["species"] for e in _living(game_map) if e.ai_config.get("aboard") == role]
 
 
 def settle_ship_life(engine: Engine, game_map: GameMap) -> None:
-    """As the player leaves the ship, surviving stowaways go back into hiding; the crew stays aboard."""
+    """As the player leaves the ship, surviving stowaways go back into hiding and surviving crew to their posts."""
     if engine.ship is None:
         return
-    engine.ship.stowaways.extend(stowaways_at_large(game_map))
+    engine.ship.stowaways.extend(at_large(game_map, "stowaway"))
+    engine.ship.crew.extend(at_large(game_map, "crew"))
     for creature in [e for e in game_map.entities if e.ai is not None and e.ai_config.get("aboard")]:
         game_map.entities.remove(creature)
     game_map.invalidate_entity_index()

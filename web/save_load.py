@@ -133,11 +133,11 @@ def _entity_from_dict(d: dict):
 # ── Ship ──────────────────────────────────────────────────────────────────────
 
 
-def _ship_to_dict(ship, floor_items: list | None = None) -> dict | None:
-    """Serialize *ship*; *floor_items* are saved as cargo without touching the live ship."""
+def _ship_to_dict(ship, floor_items: list | None = None, companions: list | None = None) -> dict | None:
+    """Serialize *ship*, with *floor_items* as cargo and *companions* as crew, without touching the live ship."""
     if ship is None:
         return None
-    from game.shipboard import stowaways_at_large
+    from game.shipboard import at_large
 
     return {
         "fuel": ship.fuel,
@@ -153,8 +153,8 @@ def _ship_to_dict(ship, floor_items: list | None = None) -> dict | None:
         # ...and what keeps the holes in the hull where they were.
         "hull_breaches": [list(pos) for pos in ship.hull_breach_positions()],
         # Those out in the hold while the player is aboard go back into hiding.
-        "stowaways": [*ship.stowaways, *stowaways_at_large(ship.game_map)],
-        "crew": list(ship.crew),
+        "stowaways": [*ship.stowaways, *at_large(ship.game_map, "stowaway")],
+        "crew": [*ship.crew, *at_large(ship.game_map, "crew"), *(c.ai_config["species"] for c in companions or ())],
     }
 
 
@@ -486,8 +486,8 @@ def _log_from_list(lst: list):
 def is_mid_mission(engine: Engine) -> bool:
     """True if any TacticalState is somewhere on the engine's state stack.
 
-    Used to detect when a disconnect or force-end should be treated as death:
-    the player can't escape danger by yanking the websocket.
+    Ending the run from here is a death. Losing the connection is not: the
+    save made then brings the player back at the helm.
     """
     from ui.tactical_state import TacticalState
 
@@ -529,6 +529,7 @@ def engine_to_dict(engine: Engine) -> dict:
     reflects current player HP/inventory and cargo. The live session is left
     untouched - a reconnect resumes the same engine.
     """
+    from game.shipboard import companions_at_heel
     from ui.tactical_state import TacticalState
 
     game_over = _game_over_record(engine)
@@ -543,7 +544,8 @@ def engine_to_dict(engine: Engine) -> dict:
 
     return {
         "galaxy": _galaxy_to_dict(engine.galaxy),
-        "ship": _ship_to_dict(engine.ship, floor_items),
+        # Loading puts the player at the helm, so whoever would have followed them out comes too.
+        "ship": _ship_to_dict(engine.ship, floor_items, companions_at_heel(engine, engine.game_map)),
         "saved_player": _saved_player_to_dict(engine.saved_player),
         "message_log": _log_to_list(engine.message_log),
         "suit": _suit_to_dict(engine.suit),

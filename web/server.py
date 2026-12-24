@@ -27,18 +27,12 @@ _CHAT_RETENTION_SECONDS = 30 * 24 * 60 * 60  # 30 days
 
 
 async def _evict_idle_sessions(ttl_seconds: float = _IDLE_TTL_SECONDS) -> None:
-    from web.save_load import is_mid_mission, make_death_save_dict
-
+    """Forget sessions left disconnected too long. The save made on disconnect stands, even one made mid-mission."""
     for username in game_manager.get_idle_usernames(ttl_seconds):
         async with game_manager.lock(username):
             session = game_manager.get(username)
             if session is None or session.connected:  # ended, or back, since the list was made
                 continue
-            if is_mid_mission(session.engine):
-                user = await db.get_user_by_name(username)
-                if user is not None:
-                    state_json = json.dumps(make_death_save_dict("Disconnected too long"))
-                    await db.save_game(user["id"], state_json)
             game_manager.unregister(username)
 
 

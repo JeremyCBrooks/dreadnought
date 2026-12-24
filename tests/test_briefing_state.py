@@ -1,5 +1,7 @@
 """Tests for BriefingState."""
 
+import tcod.event
+
 from engine.game_state import Engine, State
 from game.ship import Ship
 from game.suit import EVA_SUIT
@@ -154,3 +156,44 @@ def test_briefing_on_enter_resets_mission_loadout():
     briefing = BriefingState(loc, depth=0)
     engine.push_state(briefing)
     assert engine.mission_loadout == []
+
+
+class TestVisited:
+    """A place counts as visited once the player has been aboard, not for reading its briefing."""
+
+    @staticmethod
+    def _briefed(loc_type="starbase"):
+        from tests.conftest import find_location, new_game
+
+        engine, strategic = new_game(1)
+        location = find_location(engine, loc_type)
+        strategic.galaxy.current_system = location.system_name
+        strategic.selected = strategic.galaxy.systems[location.system_name].locations.index(location)
+        strategic.ev_key(engine, FakeEvent(tcod.event.KeySym.RETURN))
+        assert isinstance(engine.current_state, BriefingState)
+        return engine, location
+
+    def test_backing_out_of_the_briefing_leaves_the_place_unvisited(self):
+        engine, location = self._briefed()
+        engine.current_state.ev_key(engine, FakeEvent(tcod.event.KeySym.ESCAPE))
+        assert location.visited is False
+
+    def test_going_aboard_marks_the_place_visited(self):
+        engine, location = self._briefed()
+        engine.current_state.ev_key(engine, FakeEvent(tcod.event.KeySym.RETURN))
+        assert location.visited is True
+
+    def test_the_hermit_still_points_to_a_nav_unit_the_player_only_read_about(self):
+        import random
+
+        from data.enemies import enemy_by_name
+        from game.creatures import offer_service
+        from game.factories import build_enemy
+
+        engine, location = self._briefed()
+        for system in engine.galaxy.systems.values():
+            for other in system.locations:
+                other.has_nav_unit = other is location
+        engine.current_state.ev_key(engine, FakeEvent(tcod.event.KeySym.ESCAPE))
+        offer_service(engine, build_enemy(enemy_by_name("Hermit"), 1, 1, random.Random(0)))
+        assert location.name in engine.message_log.messages[-1][0]
