@@ -47,6 +47,8 @@ class Ship:
         # Where the ship's own interior sits on ``game_map``: non-zero only
         # while an interdiction has swapped in a composite map.
         self.interior_offset: tuple[int, int] = (0, 0)
+        # The ship's own interior while a composite stands in for it, else None.
+        self.docked_interior: GameMap | None = None
         # Entities the interior was generated with, in generation order.
         self.furnishings: list[Entity] = []
 
@@ -111,7 +113,7 @@ class Ship:
     def _open_hull_breaches(self, count: int, rng: Any, near: tuple[int, int] | None = None) -> None:
         from world.dungeon_gen import player_ship_breach_candidates
 
-        candidates = player_ship_breach_candidates(self.game_map)
+        candidates = [pos for pos in player_ship_breach_candidates(self.game_map) if self._is_own_tile(*pos)]
         count = min(count, len(candidates))
         if count <= 0:
             return
@@ -124,6 +126,16 @@ class Ship:
         for x, y in chosen:
             self.game_map.open_hull_breach(x, y)
 
+    def _is_own_tile(self, x: int, y: int) -> bool:
+        """True if (x, y) on the current map belongs to this ship, not to a craft docked with it."""
+        interior = self.docked_interior
+        if interior is None:
+            return True
+        from world import tile_types
+
+        nx, ny = x - self.interior_offset[0], y - self.interior_offset[1]
+        return interior.in_bounds(nx, ny) and int(interior.tiles["tile_id"][nx, ny]) != int(tile_types.space["tile_id"])
+
     def hull_breach_positions(self) -> list[tuple[int, int]]:
         """Open breaches in the ship's own coordinates, wherever its interior currently sits."""
         if self.game_map is None:
@@ -132,10 +144,17 @@ class Ship:
         return [(x - ox, y - oy) for x, y in self.game_map.hull_breaches]
 
     def restore_hull_breaches(self, positions: list[tuple[int, int]]) -> None:
-        """Re-open saved breaches (ship coordinates) on a freshly generated interior."""
+        """Re-open saved breaches (ship coordinates) on a freshly generated interior.
+
+        Positions off the outer hull are dropped: older saves could record a
+        breach on a boarding craft that was docked at the time.
+        """
+        from world.dungeon_gen import is_player_ship_outer_hull
+
         ox, oy = self.interior_offset
         for x, y in positions:
-            self.game_map.open_hull_breach(x + ox, y + oy)
+            if is_player_ship_outer_hull(self.game_map, x + ox, y + oy):
+                self.game_map.open_hull_breach(x + ox, y + oy)
 
     def match_breaches_to_hull(self, rng: Any) -> None:
         """Open breaches until every missing hull point has one (saves that predate breaches)."""

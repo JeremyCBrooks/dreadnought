@@ -87,7 +87,7 @@ def leave_wreck(engine: Engine, interdiction: Interdiction) -> Location | None:
     the player did aboard. Returns None when there is nothing to leave behind
     (the craft never docked, has already gone, or still has a living crew).
     """
-    if not interdiction.started or interdiction.composite_map is None:
+    if not interdiction.started or not interdiction.docked:
         return None
     if interdiction.pirate_ship_seed is None or interdiction.pirate_offset is None:
         return None

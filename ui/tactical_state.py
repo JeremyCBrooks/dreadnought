@@ -50,10 +50,13 @@ def _layout(engine: Engine) -> SimpleNamespace:
 Color = tuple[int, int, int]
 
 
-def _area_key(location: Location | None, depth: int) -> tuple[str, int]:
-    """Stable key for area cache: (location_name, depth)."""
-    loc_name = location.name if location else "the dungeon"
-    return (loc_name, depth)
+def _area_key(location: Location | None) -> str:
+    """Stable key for area cache: the place's name, which is unique.
+
+    Not its depth, which can change as the galaxy grows: the place would be
+    rebuilt, and whatever lay there forgotten.
+    """
+    return location.name if location else "the dungeon"
 
 
 def _area_seed(location_name: str) -> int:
@@ -106,7 +109,7 @@ class TacticalState(State):
         from world.dungeon_gen import generate_dungeon, respawn_creatures
 
         loc_name = self.location.name if self.location else "the dungeon"
-        key = _area_key(self.location, self.depth)
+        key = _area_key(self.location)
         seed = _area_seed(loc_name)
         max_enemies = self._max_enemies()
 
@@ -137,6 +140,7 @@ class TacticalState(State):
                 game_map, rooms, exit_pos = build_wreck_map(wreck)
                 cached = {"game_map": game_map, "rooms": rooms, "exit_pos": exit_pos, "seed": wreck.ship_seed}
                 engine.area_cache[key] = cached
+                self._put_back_left_items(game_map)
             game_map = cached["game_map"]
             rooms = cached["rooms"]
             self.exit_pos = cached["exit_pos"]
@@ -301,12 +305,8 @@ class TacticalState(State):
 
                 take_on_stowaways(engine, engine.game_map, engine.rng("stowaways"))
                 adopt_companions(engine, engine.game_map)
-                wreck = getattr(self.location, "wreck", None)
-                if wreck is not None:
-                    wreck.refresh(engine.game_map)
-                else:
-                    self._remember_changes(engine)
-                key = _area_key(self.location, self.depth)
+                self._remember_changes(engine)
+                key = _area_key(self.location)
                 if engine.player in engine.game_map.entities:
                     engine.game_map.entities.remove(engine.player)
                 if key in engine.area_cache:
@@ -328,16 +328,31 @@ class TacticalState(State):
             apply_tile_changes(game_map, tile_changes)
         if consumed:
             remove_entities_at_indices(entry["pristine_entities"], consumed, game_map)
+        self._put_back_left_items(game_map)
+
+    def _put_back_left_items(self, game_map) -> None:
+        """Lay out what was left here on an earlier visit, on a freshly rebuilt map."""
+        from game.helpers import put_down
+
+        for item in getattr(self.location, "left_items", ()):
+            put_down(item, game_map, item.x, item.y)
 
     def _remember_changes(self, engine: Engine) -> None:
         """Record on the location what the player changed here, so a save keeps it."""
         if self.location is None or not hasattr(self.location, "tile_changes"):
             return
-        entry = engine.area_cache.get(_area_key(self.location, self.depth))
+        from game.helpers import changed_tiles, items_left_behind, missing_entity_indices
+
+        wreck = getattr(self.location, "wreck", None)
+        if wreck is not None:
+            wreck.refresh(engine.game_map)
+            if wreck.pristine_furnishings is not None:
+                self.location.left_items = items_left_behind(wreck.pristine_furnishings, engine.game_map)
+            return
+        entry = engine.area_cache.get(_area_key(self.location))
         if not entry or "pristine_tiles" not in entry or entry["game_map"] is not engine.game_map:
             return
-        from game.helpers import changed_tiles, missing_entity_indices
-
+        self.location.left_items = items_left_behind(entry["pristine_entities"], engine.game_map)
         self.location.tile_changes = changed_tiles(entry["pristine_tiles"], engine.game_map)
         self.location.consumed_entities = missing_entity_indices(entry["pristine_entities"], engine.game_map)
 

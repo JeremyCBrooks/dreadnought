@@ -137,13 +137,19 @@ def welcome_aboard(engine: Engine, game_map: GameMap) -> None:
     game_map.invalidate_entity_index()
 
 
+def stowaways_at_large(game_map: GameMap | None) -> list[str]:
+    """Species of the stowaways out and alive on *game_map*, who will hide again once the player leaves."""
+    if game_map is None:
+        return []
+    return [e.ai_config["species"] for e in _living(game_map) if e.ai_config.get("aboard") == "stowaway"]
+
+
 def settle_ship_life(engine: Engine, game_map: GameMap) -> None:
     """As the player leaves the ship, surviving stowaways go back into hiding; the crew stays aboard."""
     if engine.ship is None:
         return
+    engine.ship.stowaways.extend(stowaways_at_large(game_map))
     for creature in [e for e in game_map.entities if e.ai is not None and e.ai_config.get("aboard")]:
-        if creature.ai_config["aboard"] == "stowaway" and creature.fighter and creature.fighter.hp > 0:
-            engine.ship.stowaways.append(creature.ai_config["species"])
         game_map.entities.remove(creature)
     game_map.invalidate_entity_index()
 

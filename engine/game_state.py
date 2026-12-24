@@ -88,8 +88,8 @@ class Engine:
         self.ship: Ship | None = None
         # Persist player stats between areas
         self.saved_player: dict | None = None
-        # Persisted areas: (location_name, depth) -> {game_map, rooms, exit_pos, seed}
-        self.area_cache: dict[tuple[str, int], dict] = {}
+        # Persisted areas: location_name -> {game_map, rooms, exit_pos, seed}
+        self.area_cache: dict[str, dict] = {}
         self.scan_results: ScanResults | None = None
         self.scan_glow: dict | None = None
         self.mission_loadout: list[Entity] = []

@@ -137,6 +137,8 @@ def _ship_to_dict(ship, floor_items: list | None = None) -> dict | None:
     """Serialize *ship*; *floor_items* are saved as cargo without touching the live ship."""
     if ship is None:
         return None
+    from game.shipboard import stowaways_at_large
+
     return {
         "fuel": ship.fuel,
         "max_fuel": ship.max_fuel,
@@ -150,7 +152,8 @@ def _ship_to_dict(ship, floor_items: list | None = None) -> dict | None:
         "consumed_furnishings": ship.consumed_furnishing_indices(),
         # ...and what keeps the holes in the hull where they were.
         "hull_breaches": [list(pos) for pos in ship.hull_breach_positions()],
-        "stowaways": list(ship.stowaways),
+        # Those out in the hold while the player is aboard go back into hiding.
+        "stowaways": [*ship.stowaways, *stowaways_at_large(ship.game_map)],
         "crew": list(ship.crew),
     }
 
@@ -191,6 +194,7 @@ def _interdiction_to_dict(interdiction) -> dict | None:
     return {
         "started": interdiction.started,
         "resolved": interdiction.resolved,
+        "docked": interdiction.composite_map is not None,
         "pirate_ship_seed": interdiction.pirate_ship_seed,
         "player_offset": list(interdiction.player_offset) if interdiction.player_offset else None,
         "pirate_offset": list(interdiction.pirate_offset) if interdiction.pirate_offset else None,
@@ -229,6 +233,7 @@ def _interdiction_from_dict(d: dict | None):
     interdiction.pirate_entities = [_entity_from_dict(p) for p in d.get("pirate_entities", [])]
     interdiction.saved_tile_changes = [tuple(change) for change in d.get("tile_changes", [])]
     interdiction.saved_consumed_overlay = list(d.get("consumed_overlay", []))
+    interdiction.saved_docked = d.get("docked", False)
     return interdiction
 
 
@@ -282,6 +287,7 @@ def _galaxy_to_dict(galaxy) -> dict | None:
                     "is_dreadnought": loc.is_dreadnought,
                     "tile_changes": [list(change) for change in loc.tile_changes],
                     "consumed_entities": list(loc.consumed_entities),
+                    "left_items": [_entity_to_dict(item) for item in loc.left_items],
                     "system_name": loc.system_name,
                     "wreck": _wreck_to_dict(loc.wreck),
                 }
@@ -342,6 +348,7 @@ def _galaxy_from_dict(d: dict | None):
             loc.wreck = _wreck_from_dict(loc_data.get("wreck"))
             loc.tile_changes = [tuple(change) for change in loc_data.get("tile_changes", [])]
             loc.consumed_entities = list(loc_data.get("consumed_entities", []))
+            loc.left_items = [_entity_from_dict(item) for item in loc_data.get("left_items", [])]
             locations.append(loc)
             galaxy._used_names.add(loc_data["name"])
 
@@ -541,7 +548,27 @@ def engine_to_dict(engine: Engine) -> dict:
         "environment": dict(engine.environment) if engine.environment else None,
         "active_effects": [dict(e) for e in engine.active_effects],
         "turn_counter": engine.turn_counter,
+        "mid_mission": is_mid_mission(engine),
     }
+
+
+def _finish_mission(engine: Engine) -> None:
+    """Do for a save made mid-mission what walking out would have done.
+
+    Loading puts the player at the helm, so salvage in their pack goes to the
+    ship, and a boarding craft they had cleared is left behind as a wreck.
+    """
+    from game.interdiction import current_interdiction, resolve_if_cleared
+    from game.salvage import unload_mission_salvage
+    from game.wreck import leave_wreck
+
+    if engine.saved_player is not None and engine.ship is not None:
+        unload_mission_salvage(engine, engine.saved_player["inventory"])
+    resolve_if_cleared(engine)
+    interdiction = current_interdiction(engine)
+    if interdiction is not None and interdiction.resolved:
+        leave_wreck(engine, interdiction)
+        interdiction.saved_docked = False
 
 
 def dict_to_engine(data: dict, engine: Engine) -> None:
@@ -587,5 +614,8 @@ def dict_to_engine(data: dict, engine: Engine) -> None:
         engine.ship.match_breaches_to_hull(engine.rng("hull_breaches"))
         # Active interdictions: composite map is rebuilt lazily in
         # prepare_ship_entry when the player next presses [S].
+
+    if data.get("mid_mission"):
+        _finish_mission(engine)
 
     engine.push_state(StrategicState(engine.galaxy))

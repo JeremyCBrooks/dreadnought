@@ -76,6 +76,8 @@ class Interdiction:
     # Indices into pirate_entities_overlay of furnishings the player already
     # searched, loaded from a save and awaiting rebuild_composite.
     saved_consumed_overlay: list[int] = field(default_factory=list)
+    # Loaded from a save made while the craft was still docked with the player aboard.
+    saved_docked: bool = False
     # Pirate-side entities and light_sources that were appended to the shared
     # player_map lists in compose_ships; removed from those lists on resolve.
     pirate_entities_overlay: list[Any] = field(default_factory=list)
@@ -108,6 +110,11 @@ class Interdiction:
         from game.helpers import missing_entity_indices
 
         return missing_entity_indices(self.pirate_entities_overlay, self.composite_map)
+
+    @property
+    def docked(self) -> bool:
+        """True while the craft is attached, or was when the save it came from was made."""
+        return self.composite_map is not None or self.saved_docked
 
     def native_attach_point(self) -> tuple[int, int] | None:
         """Where the boarding craft clamped on, in the player ship's own coordinates."""
@@ -203,6 +210,7 @@ def _apply_layout(interdiction: Interdiction, layout, ship) -> None:
     interdiction.original_exit_pos = ship.exit_pos
     interdiction.original_rooms = ship.rooms
     interdiction.composite_map = layout.composite_map
+    interdiction.saved_docked = False  # the live composite speaks for itself from here on
     interdiction.pristine_tile_ids = layout.composite_map.tiles["tile_id"].copy()
     interdiction.player_offset = layout.player_offset
     interdiction.pirate_offset = layout.pirate_offset
@@ -221,6 +229,7 @@ def _apply_layout(interdiction: Interdiction, layout, ship) -> None:
     # correctly.
     ship.game_map = layout.composite_map
     ship.interior_offset = layout.player_offset
+    ship.docked_interior = interdiction.original_ship_map
     if ship.rooms:
         ship.rooms = [room.translated(*layout.player_offset) for room in ship.rooms]
     if ship.exit_pos is not None:
@@ -399,8 +408,8 @@ def tile_in_player_ship_region(tile_x: int, tile_y: int, engine) -> bool:
     return int(pmap.tiles["tile_id"][nx, ny]) != int(tile_types.space["tile_id"])
 
 
-def _carry_sealed_breaches_home(interdiction: Interdiction, player_map) -> None:
-    """Seal on *player_map* every breach that was sealed on the composite."""
+def _carry_breaches_home(interdiction: Interdiction, player_map) -> None:
+    """Give *player_map* the composite's breaches: seal those patched there, open those that opened there."""
     composite = interdiction.composite_map
     if composite is None or interdiction.player_offset is None:
         return
@@ -408,6 +417,8 @@ def _carry_sealed_breaches_home(interdiction: Interdiction, player_map) -> None:
     still_open = {(x - pox, y - poy) for x, y in composite.hull_breaches}
     for x, y in [breach for breach in player_map.hull_breaches if breach not in still_open]:
         player_map.seal_hull_breach(x, y, composite.tiles[x + pox, y + poy])
+    for x, y in sorted(still_open - set(player_map.hull_breaches)):
+        player_map.open_hull_breach(x, y)
 
 
 def restore_original_ship_map(interdiction: Interdiction, ship) -> None:
@@ -443,11 +454,12 @@ def restore_original_ship_map(interdiction: Interdiction, ship) -> None:
         for ls in pmap.light_sources:
             ls.x -= pox
             ls.y -= poy
-    # 3. Breaches the player patched on the composite are patched for good.
-    _carry_sealed_breaches_home(interdiction, pmap)
+    # 3. The hull is as holed as it was on the composite, no more and no less.
+    _carry_breaches_home(interdiction, pmap)
     # 4. Swap the ship game_map back.
     ship.game_map = pmap
     ship.interior_offset = (0, 0)
+    ship.docked_interior = None
     if interdiction.original_exit_pos is not None:
         ship.exit_pos = interdiction.original_exit_pos
     if interdiction.original_rooms is not None:

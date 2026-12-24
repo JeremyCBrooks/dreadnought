@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import copy
 import zlib
 from typing import TYPE_CHECKING, Any
 
@@ -193,6 +194,41 @@ def nearest_walkable(game_map: GameMap, x: int, y: int) -> tuple[int, int] | Non
                 if max(abs(dx), abs(dy)) == radius and game_map.is_walkable(x + dx, y + dy):
                     return x + dx, y + dy
     return None
+
+
+def put_down(item: Entity, game_map: GameMap, x: int, y: int) -> bool:
+    """Lay *item* on the floor at or near (x, y). False if there is no floor at all."""
+    spot = find_drop_tile(game_map, x, y) or nearest_walkable(game_map, x, y)
+    if spot is None:
+        return False
+    item.x, item.y = spot
+    game_map.entities.append(item)
+    game_map.invalidate_entity_index()
+    return True
+
+
+def items_outlasting(creature: Entity) -> list[Entity]:
+    """What *creature* carries that must outlast it: mission items, and anything it stole from the player."""
+    return [item for item in creature.inventory if is_mission_item(item) or item in creature.stolen_loot]
+
+
+def items_left_behind(pristine: list[Entity], game_map: GameMap) -> list[Entity]:
+    """Items at this place that regenerating it would not bring back, as copies placed where they are.
+
+    These are the items on the floor that it was not generated with, and what
+    its creatures hold that must outlast them. The live map is not touched.
+    """
+    generated = {id(e) for e in pristine}
+    left: list[Entity] = []
+    for entity in game_map.entities:
+        if entity.item is not None and id(entity) not in generated:
+            left.append(copy.copy(entity))
+        elif entity.ai is not None:
+            for item in items_outlasting(entity):
+                held = copy.copy(item)
+                held.x, held.y = entity.x, entity.y
+                left.append(held)
+    return left
 
 
 def drop_belongings(entity: Entity, game_map: GameMap) -> None:

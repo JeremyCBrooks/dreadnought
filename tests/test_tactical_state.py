@@ -72,10 +72,10 @@ def _make_tactical_engine(env=None, items=None, loadout=None):
 class TestAreaKeyAndSeed:
     def test_area_key_with_location(self):
         loc = SimpleNamespace(name="Derelict Alpha")
-        assert _area_key(loc, 2) == ("Derelict Alpha", 2)
+        assert _area_key(loc) == "Derelict Alpha"
 
     def test_area_key_without_location(self):
-        assert _area_key(None, 0) == ("the dungeon", 0)
+        assert _area_key(None) == "the dungeon"
 
     def test_area_seed_deterministic(self):
         s1 = _area_seed("Derelict Alpha")
