@@ -616,7 +616,9 @@ class CreatureAI:
         # Track consecutive turns where we couldn't move toward the target.
         # Handles enemies that can see the player (e.g. through a window)
         # but have no walkable path - without this they'd freeze in hunting.
-        if moved or real_dist <= 1:
+        # One that never moves isn't stuck: it gives up only on losing sight.
+        rooted = self._cfg(owner, "move_speed") <= 0
+        if moved or rooted or real_dist <= 1:
             owner.ai_stuck_turns = 0
         else:
             owner.ai_stuck_turns += 1

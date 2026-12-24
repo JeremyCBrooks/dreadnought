@@ -205,6 +205,60 @@ class TestSentryTurret:
         assert not [e for e in engine.game_map.entities if e.item and e.item.get("natural")]
 
 
+@pytest.mark.parametrize("species", ["Sentry Turret", "Brood Mother"])
+class TestRootedCreatures:
+    """One that cannot move is not stuck: it stays alert for as long as it can see the player."""
+
+    @staticmethod
+    def _awake_in_sight(species):
+        """*species* hunting a player it can see but not reach: 8 tiles off, with glass between them."""
+        engine, player = _arena(w=30, player_at=(2, 7))
+        for y in range(1, 15):
+            engine.game_map.tiles[6, y] = tile_types.structure_window
+        creature = _spawn(engine, species, 10, 7)
+        creature.ai_state, creature.ai_target = "hunting", (player.x, player.y)
+        assert creature.ai._can_see_player(creature, engine)
+        return engine, player, creature
+
+    def test_does_not_doze_off_while_watching_the_player(self, species):
+        engine, _, creature = self._awake_in_sight(species)
+        _run(engine, creature, turns=60)
+        assert creature.ai_state == "hunting"
+
+    def test_goes_back_to_sleep_once_the_player_has_been_gone_a_while(self, species):
+        engine, player, creature = self._awake_in_sight(species)
+        player.x = 1
+        engine.game_map.tiles[6, 1:15] = tile_types.wall
+        _run(engine, creature, turns=creature.ai_config["memory_turns"] + 2)
+        assert creature.ai_state == "sleeping"
+
+
+def test_a_creature_that_can_move_still_gives_up_on_a_player_behind_glass():
+    engine, player = _arena(w=30, player_at=(2, 7))
+    engine.game_map.tiles[6, 1:15] = tile_types.structure_window
+    bot = _spawn(engine, "Bot", 8, 7)
+    bot.ai_state, bot.ai_target = "hunting", (player.x, player.y)
+    seen = set()
+    for _ in range(60):
+        _run(engine, bot, turns=1)
+        seen.add(bot.ai_state)
+    assert "wandering" in seen
+
+
+class TestLosingItsNerve:
+    @pytest.mark.parametrize("species", ["Acid Spitter", "Feral Hound"])
+    def test_flees_when_nearly_dead_but_not_before(self, species):
+        engine, player = _arena(player_at=(5, 7))
+        creature = _spawn(engine, species, 8, 7)
+        creature.ai_state, creature.ai_target = "hunting", (player.x, player.y)
+        creature.fighter.hp = 2
+        _run(engine, creature, turns=1)
+        assert creature.ai_state == "hunting"
+        creature.fighter.hp = 1
+        _run(engine, creature, turns=1)
+        assert creature.ai_state == "fleeing"
+
+
 class TestAcidSpitter:
     def test_spits_from_a_distance(self):
         engine, player = _arena(player_at=(5, 7))

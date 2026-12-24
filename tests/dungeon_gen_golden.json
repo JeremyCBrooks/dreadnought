@@ -125,7 +125,7 @@
     "rooms": "21a99e03905e8897",
     "map": "9118462f81d7c2d3",
     "lights": "172c71a189b38a9c",
-    "entities": "cb42e708b20c11b2"
+    "entities": "053152b14158de79"
   },
   "colony-2": {
     "structure": "131e8e4bce35dfaf",
@@ -133,7 +133,7 @@
     "rooms": "63387107cbc4c9f7",
     "map": "d639d7ae4cf609e9",
     "lights": "6f78a1df6afd8bc7",
-    "entities": "b3a9b10a75a99a87"
+    "entities": "1fcdc77d6d108a13"
   },
   "colony-3": {
     "structure": "054bfcf5dc2c5deb",
@@ -141,7 +141,7 @@
     "rooms": "9400ae38a31e4ae4",
     "map": "9118462f81d7c2d3",
     "lights": "76351b45cfaea7cd",
-    "entities": "df15e31a7db4cd92"
+    "entities": "358ba81df4f4361a"
   },
   "colony-4": {
     "structure": "68cf87e6c53ccff0",
@@ -149,7 +149,7 @@
     "rooms": "e617868598059da5",
     "map": "9118462f81d7c2d3",
     "lights": "84c6243fca26e940",
-    "entities": "15e3e05085da4a69"
+    "entities": "f712f1fc1fd56727"
   },
   "colony-5": {
     "structure": "37c7c75bc6affbdf",

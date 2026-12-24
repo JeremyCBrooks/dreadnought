@@ -26,6 +26,11 @@ class TestEveryCreatureIsWellFormed:
     def test_has_a_description_for_look_mode(self, creature):
         assert creature.description.strip()
 
+    def test_a_creature_that_can_lose_its_nerve_lives_to_do_so(self, creature):
+        """Health is whole points: a threshold below its last one would never be reached alive."""
+        if creature.flee_threshold > 0:
+            assert 1 / creature.hp <= creature.flee_threshold < 1
+
     def test_temperament_is_known(self, creature):
         assert creature.temperament in TEMPERAMENTS
 
