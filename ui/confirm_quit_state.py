@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from ui.confirm_dialog import ConfirmDialogState
+from ui.confirm_dialog import ConfirmDialogState, DialogLine
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -17,6 +17,19 @@ class ConfirmQuitState(ConfirmDialogState):
         self.abandon = abandon
         self.title = "Abandon mission?" if abandon else "Quit game?"
         self.confirm_label = "[Y] Yes, abandon" if abandon else "[Y] Yes, exit"
+
+    def body(self, engine: Engine) -> list[DialogLine]:
+        """Say what quitting costs: the server deletes the save, and the desktop game never had one."""
+        from data.colors import GRAY, HP_RED
+
+        if self.abandon:
+            return []
+        if engine.on_quit:
+            return [
+                ("Your save will be deleted permanently.", HP_RED),
+                ("To keep it, close this tab instead.", GRAY),
+            ]
+        return [("This run will be lost.", HP_RED)]
 
     def on_confirm(self, engine: Engine) -> None:
         if self.abandon:

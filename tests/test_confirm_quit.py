@@ -98,6 +98,30 @@ class TestConfirmQuitDialogText:
         assert state.title == "Abandon mission?"
         assert state.confirm_label == "[Y] Yes, abandon"
 
+    @staticmethod
+    def _on_screen(state, on_quit=None) -> str:
+        from tests.conftest import render_collecting
+
+        engine = make_engine()
+        engine.on_quit = on_quit
+        engine.push_state(state)
+        return "\n".join(text for _, _, text, _ in render_collecting(state, engine))
+
+    def test_quitting_the_web_game_warns_that_the_save_is_deleted(self):
+        """The server deletes the save on quit, so the dialog must say so, and how to keep it."""
+        shown = self._on_screen(ConfirmQuitState(), on_quit=lambda: None)
+        assert "Your save will be deleted permanently." in shown
+        assert "To keep it, close this tab instead." in shown
+
+    def test_quitting_the_desktop_game_warns_that_the_run_is_lost(self):
+        """The desktop game keeps no saves: there is no save to delete and no tab to close."""
+        shown = self._on_screen(ConfirmQuitState())
+        assert "This run will be lost." in shown
+        assert "save" not in shown and "tab" not in shown
+
+    def test_abandoning_a_mission_does_not_mention_the_save(self):
+        assert "save" not in self._on_screen(ConfirmQuitState(abandon=True), on_quit=lambda: None)
+
 
 class TestOnQuit:
     def test_y_calls_on_quit_when_set(self):
