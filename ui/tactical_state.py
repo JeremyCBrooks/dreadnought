@@ -327,7 +327,11 @@ class TacticalState(State):
         if tile_changes:
             apply_tile_changes(game_map, tile_changes)
         if consumed:
-            remove_entities_at_indices(entry["pristine_entities"], consumed, game_map)
+            # Creatures are left in: a revisit always finds the place lived in
+            # again (see respawn_creatures), and these are its new residents.
+            pristine = entry["pristine_entities"]
+            furnishings = [i for i in consumed if i < len(pristine) and pristine[i].ai is None]
+            remove_entities_at_indices(pristine, furnishings, game_map)
         self._put_back_left_items(game_map)
 
     def _put_back_left_items(self, game_map) -> None:

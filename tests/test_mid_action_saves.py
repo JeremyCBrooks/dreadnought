@@ -250,6 +250,48 @@ class TestThingsLeftBehind:
         assert _location(_load(data), location.name).left_items == []
 
 
+def _creatures(engine) -> list[Entity]:
+    return [e for e in engine.game_map.entities if e.ai is not None]
+
+
+class TestCreaturesAfterAReload:
+    """A revisit finds the place lived in again, reload or not."""
+
+    def _visited(self, times: int):
+        engine, location = _mission_site()
+        generated = len(_creatures(engine))
+        assert generated
+        for _ in range(times - 1):
+            engine.pop_state()
+            _revisit(engine, location.name)
+        return engine, location, generated
+
+    @pytest.mark.parametrize("visits", [1, 2, 3])
+    def test_a_place_is_populated_however_often_it_was_visited(self, visits):
+        engine, location, generated = self._visited(visits)
+        engine.pop_state()
+        engine = _reload(engine)
+        _revisit(engine, location.name)
+        assert len(_creatures(engine)) == generated
+
+    def test_killing_everything_does_not_empty_it_for_good(self):
+        engine, location, generated = self._visited(1)
+        for creature in _creatures(engine):
+            engine.game_map.entities.remove(creature)
+        engine = _reload(engine)
+        _revisit(engine, location.name)
+        assert len(_creatures(engine)) == generated
+
+    def test_searched_furnishings_stay_gone_when_the_creatures_come_back(self):
+        engine, location, _ = self._visited(2)
+        searched = next(e for e in engine.game_map.entities if e.interactable and e.ai is None)
+        engine.game_map.entities.remove(searched)
+        left = sorted((e.x, e.y, e.name) for e in engine.game_map.entities if e.interactable and e.ai is None)
+        engine = _reload(engine)
+        _revisit(engine, location.name)
+        assert left == sorted((e.x, e.y, e.name) for e in engine.game_map.entities if e.interactable and e.ai is None)
+
+
 # ---------------------------------------------------------------------------
 # Disconnecting where leaving would have done something
 # ---------------------------------------------------------------------------
