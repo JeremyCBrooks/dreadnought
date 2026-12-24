@@ -64,9 +64,9 @@ def _apply_damage_and_death(engine: Engine, attacker: Entity, target: Entity, da
         else:
             engine.message_log.add_message(f"The {target.name} is destroyed!", ENEMY_DEATH)
             if target.inventory:
-                from game.helpers import drop_all_inventory
+                from game.helpers import drop_belongings
 
-                drop_all_inventory(target, engine.game_map)
+                drop_belongings(target, engine.game_map)
             from game.gore import place_death_gore
 
             place_death_gore(engine.game_map, target)
@@ -112,9 +112,13 @@ def _try_steal(engine: Engine, thief: Entity, target: Entity) -> None:
     if rng.random() >= _STEAL_CHANCE:
         return
 
-    # Collect stealable items (not in loadout)
+    from game.helpers import is_mission_item, recalc_melee_power_ai
+
+    # Collect stealable items: nothing in the loadout, nor anything the run can't be won without
     loadout = getattr(target, "loadout", None)
-    stealable = [item for item in target.inventory if not (loadout and loadout.has_item(item))]
+    stealable = [
+        item for item in target.inventory if not (loadout and loadout.has_item(item)) and not is_mission_item(item)
+    ]
     if not stealable:
         return
 
@@ -124,8 +128,6 @@ def _try_steal(engine: Engine, thief: Entity, target: Entity) -> None:
     thief.stolen_loot.append(stolen)
 
     # Recalc melee power if a melee weapon was stolen
-    from game.helpers import recalc_melee_power_ai
-
     recalc_melee_power_ai(thief)
 
     engine.message_log.add_message(f"The {thief.name} snatches your {stolen.name}!", WARNING)

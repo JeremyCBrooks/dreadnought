@@ -5,6 +5,8 @@ from __future__ import annotations
 
 import random
 
+import pytest
+
 from data.enemies import enemy_by_name
 from game.actions import BumpAction, InteractAction, MeleeAction
 from game.creatures import is_disguised
@@ -432,6 +434,54 @@ class TestCustodian:
         _run(engine, custodian, turns=2)
         assert int(gm.tiles["tile_id"][10, 9]) == int(tile_types.door_closed["tile_id"])
 
+    def _walled_off(self, visible: bool = True):
+        """A custodian with somewhere to be on the far side of a wall with one closed door at (12, 8)."""
+        engine, _ = _arena()
+        gm = engine.game_map
+        gm.tiles[12, 1:15] = tile_types.wall
+        gm.tiles[12, 8] = tile_types.door_closed
+        gm.visible[:] = visible
+        custodian = _spawn(engine, "Custodian", 9, 8)
+        custodian.ai_wander_goal = (18, 8)
+        return engine, custodian
+
+    def test_gets_through_a_closed_door_on_its_way(self):
+        engine, custodian = self._walled_off()
+        _run(engine, custodian, turns=12)
+        assert custodian.x > 12
+        assert _messages(engine).count("opens a door") == 1
+
+    def test_closes_the_door_behind_it(self):
+        engine, custodian = self._walled_off()
+        _run(engine, custodian, turns=12)
+        assert int(engine.game_map.tiles["tile_id"][12, 8]) == int(tile_types.door_closed["tile_id"])
+
+    def test_two_meeting_at_a_door_do_not_fight_over_it(self):
+        """Each stands where the other wants to go: one must not shut what the other opens."""
+        engine, left = self._walled_off()
+        left.x = 11
+        right = _spawn(engine, "Custodian", 13, 8)
+        right.ai_wander_goal = (6, 8)
+        for _ in range(40):
+            _run(engine, left, turns=1)
+            _run(engine, right, turns=1)
+        assert _messages(engine).count("opens a door") <= 4
+
+    def test_a_door_opened_out_of_sight_is_not_reported(self):
+        engine, custodian = self._walled_off(visible=False)
+        _run(engine, custodian, turns=12)
+        assert custodian.x > 12
+        assert "door" not in _messages(engine)
+
+    def test_leaves_a_breach_with_something_lying_in_it(self):
+        engine, _ = _arena()
+        gm = engine.game_map
+        gm.open_hull_breach(10, 0)
+        gm.entities.append(Entity(x=10, y=0, name="Navigation Unit", item={"type": "nav_unit", "value": 1}))
+        gm.entities[-1].blocks_movement = False
+        _run(engine, _spawn(engine, "Custodian", 10, 1), turns=2)
+        assert gm.hull_breaches == [(10, 0)]
+
     def test_leaves_a_door_someone_is_standing_in(self):
         engine, player = _arena(player_at=(10, 9))
         gm = engine.game_map
@@ -444,6 +494,56 @@ class TestCustodian:
         engine, player = _arena()
         _run(engine, _spawn(engine, "Custodian", 3, 2), turns=10)
         assert player.fighter.hp == player.fighter.max_hp
+
+
+# ---------------------------------------------------------------------------
+# Doors that hold the air in
+# ---------------------------------------------------------------------------
+
+
+class TestAirtightDoors:
+    def _beside_a_vented_room(self, vented: bool = True):
+        """A pirate in the left room; the right one, past a closed door at (12, 8), may be open to space."""
+        engine, player = _arena()
+        gm = engine.game_map
+        gm.tiles[12, 1:15] = tile_types.wall
+        gm.tiles[12, 8] = tile_types.door_closed
+        engine.environment = {"vacuum": 1}
+        if vented:
+            gm.open_hull_breach(23, 8)
+        gm.recalculate_hazards()
+        gm.entities.remove(player)
+        player.x, player.y = 22, 1
+        return engine, _spawn(engine, "Pirate", 9, 8)
+
+    def _door(self, engine) -> int:
+        return int(engine.game_map.tiles["tile_id"][12, 8])
+
+    def _keep_going_for(self, engine, creature, goal: tuple[int, int], turns: int) -> None:
+        for _ in range(turns):
+            creature.ai_wander_goal = goal
+            _run(engine, creature, turns=1)
+
+    @pytest.mark.parametrize("start", [(9, 8), (15, 8)], ids=["from the air", "from the vacuum"])
+    def test_a_wanderer_does_not_let_the_air_out(self, start):
+        engine, pirate = self._beside_a_vented_room()
+        pirate.x, pirate.y = start
+        pirate.ai_config["vision_radius"] = 1
+        self._keep_going_for(engine, pirate, (24 - start[0], 8), turns=20)
+        _run(engine, pirate, turns=100)
+        assert self._door(engine) == int(tile_types.door_closed["tile_id"])
+
+    def test_a_wanderer_opens_a_door_with_air_on_both_sides(self):
+        engine, pirate = self._beside_a_vented_room(vented=False)
+        self._keep_going_for(engine, pirate, (18, 8), turns=8)
+        assert self._door(engine) == int(tile_types.door_open["tile_id"])
+
+    def test_a_hunter_opens_it_anyway(self):
+        """Luring something into vacuum still works."""
+        engine, pirate = self._beside_a_vented_room()
+        pirate.ai_state, pirate.ai_target = "hunting", (18, 8)
+        _run(engine, pirate, turns=6)
+        assert self._door(engine) == int(tile_types.door_open["tile_id"])
 
 
 # ---------------------------------------------------------------------------

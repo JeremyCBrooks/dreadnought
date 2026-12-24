@@ -105,6 +105,22 @@ class GameMap:
                 return e
         return None
 
+    def _vacuum_sources(self) -> list[tuple[int, int]]:
+        """Where air is escaping: hull breaches and open exterior airlock doors."""
+        ext_open = self.tiles["tile_id"] == int(tile_types.airlock_ext_open["tile_id"])
+        return [*self.hull_breaches, *((int(x), int(y)) for x, y in np.argwhere(ext_open))]
+
+    def airless_tiles(self) -> np.ndarray:
+        """Tiles with no air as the map stands now: open space and whatever is vented to it.
+
+        Only looks. The hazard overlays and the pressure baseline that
+        decompression is measured against are left alone.
+        """
+        from world.grid import flood_fill_walkable
+
+        space = self.tiles["tile_id"] == int(tile_types.space["tile_id"])
+        return space | flood_fill_walkable(self, self._vacuum_sources())
+
     def recalculate_hazards(self) -> None:
         """Recompute per-tile hazard overlays if dirty."""
         if not self._hazards_dirty:
@@ -114,13 +130,7 @@ class GameMap:
         # Snapshot old vacuum overlay for decompression detection
         old_vacuum = self.hazard_overlays.get("vacuum")
 
-        # Collect vacuum sources: open exterior airlock doors + hull breaches
-        vacuum_sources: list[tuple[int, int]] = list(self.hull_breaches)
-        ext_open_tid = int(tile_types.airlock_ext_open["tile_id"])
-        xs, ys = np.where(self.tiles["tile_id"] == ext_open_tid)
-        for i in range(len(xs)):
-            vacuum_sources.append((int(xs[i]), int(ys[i])))
-
+        vacuum_sources = self._vacuum_sources()
         if vacuum_sources:
             from world.grid import flood_fill_walkable
 

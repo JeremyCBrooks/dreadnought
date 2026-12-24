@@ -19,6 +19,7 @@ if TYPE_CHECKING:
     from data.interactables import InteractableDef
     from engine.game_state import Engine
     from game.entity import Entity
+    from world.game_map import GameMap
 
 # ai_config key holding a disguised creature's real look until it is found out.
 _TRUE_FORM = "true_form"
@@ -240,7 +241,7 @@ def tend_brood(engine: Engine, mother: Entity) -> None:
     engine.game_map.entities.append(young)
     engine.game_map.invalidate_entity_index()
     start_hunting(engine, young)
-    _announce(engine, *spot, f"The {mother.name} births a {young.name}!")
+    announce(engine, *spot, f"The {mother.name} births a {young.name}!")
 
 
 def detonate(engine: Engine, creature: Entity) -> None:
@@ -347,6 +348,20 @@ def is_immune(creature: Entity, hazard_type: str) -> bool:
     return hazard_type in (creature.ai_config or {}).get("hazard_immunities", ())
 
 
+def acclimatise(game_map: GameMap) -> None:
+    """Equip every creature living where there is no air to do without it.
+
+    Much of a wreck or an asteroid is open to space, and whoever lives there
+    has a suit or the biology for it. Creatures in pressurised rooms get
+    nothing: venting those still kills them.
+    """
+    airless = game_map.airless_tiles()
+    for creature in game_map.entities:
+        if creature.ai is not None and airless[creature.x, creature.y] and not is_immune(creature, "vacuum"):
+            immunities = creature.ai_config.get("hazard_immunities", ())
+            creature.ai_config["hazard_immunities"] = [*immunities, "vacuum"]
+
+
 # ---- Chores ----
 
 
@@ -359,7 +374,8 @@ def _neighbours(x: int, y: int) -> list[tuple[int, int]]:
     return [(x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1) if (dx, dy) != (0, 0)]
 
 
-def _announce(engine: Engine, x: int, y: int, text: str) -> None:
+def announce(engine: Engine, x: int, y: int, text: str) -> None:
+    """Log what happens at (x, y), if the player can see it."""
     if engine.game_map.visible[x, y]:
         engine.message_log.add_message(text, NEUTRAL)
 
@@ -381,16 +397,24 @@ def _hull_tile_beside(engine: Engine, x: int, y: int):
 
 def _seal_breaches(engine: Engine, creature: Entity) -> bool:
     game_map = engine.game_map
-    reach = set(_neighbours(creature.x, creature.y))
+    # A breach with anyone or anything in it is passed over: the weld would seal them into the hull.
+    occupied = {(e.x, e.y) for e in game_map.entities}
+    reach = set(_neighbours(creature.x, creature.y)) - occupied
     breach = next((b for b in game_map.hull_breaches if b in reach), None)
     if breach is None:
         return False
     game_map.seal_hull_breach(*breach, _hull_tile_beside(engine, *breach))
-    _announce(engine, *breach, f"The {creature.name} welds a hull breach shut.")
+    announce(engine, *breach, f"The {creature.name} welds a hull breach shut.")
     return True
 
 
+def _creatures_beside(game_map: GameMap, x: int, y: int) -> list[Entity]:
+    beside = set(_neighbours(x, y))
+    return [e for e in game_map.entities if e.ai is not None and (e.x, e.y) in beside]
+
+
 def _close_doors(engine: Engine, creature: Entity) -> bool:
+    """Close an open door within reach, unless it or someone else beside the door is on their way through."""
     from world import tile_types
 
     game_map = engine.game_map
@@ -400,10 +424,12 @@ def _close_doors(engine: Engine, creature: Entity) -> bool:
             continue
         if game_map.get_blocking_entity(x, y) or game_map.get_non_blocking_entity_at(x, y):
             continue
+        if any((x, y) in e.ai.planned_route(e, engine) for e in _creatures_beside(game_map, x, y)):
+            continue
         game_map.tiles[x, y] = tile_types.door_closed
         game_map.invalidate_hazards()
         game_map.clear_fov_cache()
-        _announce(engine, x, y, f"The {creature.name} closes a door.")
+        announce(engine, x, y, f"The {creature.name} closes a door.")
         return True
     return False
 
@@ -418,7 +444,7 @@ def _scavenge(engine: Engine, creature: Entity) -> bool:
         if thing.item is not None and creature.can_carry():
             game_map.entities.remove(thing)
             creature.inventory.append(thing)
-            _announce(engine, thing.x, thing.y, f"The {creature.name} pockets the {thing.name}.")
+            announce(engine, thing.x, thing.y, f"The {creature.name} pockets the {thing.name}.")
             return True
         if thing.interactable and thing.interactable.get("kind") != "service":
             from game.factories import build_item_entity
@@ -429,7 +455,7 @@ def _scavenge(engine: Engine, creature: Entity) -> bool:
             if loot:
                 creature.inventory.append(build_item_entity(loot))
             game_map.entities.remove(thing)
-            _announce(engine, thing.x, thing.y, f"The {creature.name} empties the {thing.name}.")
+            announce(engine, thing.x, thing.y, f"The {creature.name} empties the {thing.name}.")
             return True
     return False
 

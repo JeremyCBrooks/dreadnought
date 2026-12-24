@@ -30,7 +30,7 @@ def _stow_dreadnought_core(engine: Engine, core: Entity) -> None:
     engine.message_log.add_message("Dreadnought core secured in cargo hold.", (255, 50, 50))
 
 
-def _reveal_dreadnought_if_ready(engine: Engine) -> None:
+def reveal_dreadnought_if_ready(engine: Engine) -> None:
     """Spawn the Dreadnought system once every nav unit is installed."""
     if engine.ship.nav_units < engine.ship.max_nav_units:
         return
@@ -47,7 +47,7 @@ def _reveal_dreadnought_if_ready(engine: Engine) -> None:
 # Order is the order the messages appear in. Add a salvage type here, nowhere else.
 _SALVAGE: dict[str, tuple[SalvageHandler, Callable[[Engine], None] | None]] = {
     "reactor_core": (_convert_reactor_core, None),
-    "nav_unit": (_install_nav_unit, _reveal_dreadnought_if_ready),
+    "nav_unit": (_install_nav_unit, reveal_dreadnought_if_ready),
     "dreadnought_core": (_stow_dreadnought_core, None),
 }
 

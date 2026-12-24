@@ -32,6 +32,7 @@ from ui.strategic_state import StrategicState
 from ui.tactical_state import TacticalState
 from web.save_load import dict_to_engine, engine_to_dict
 from world import tile_types
+from world.galaxy import Location
 
 _BREACH_ID = int(tile_types.hull_breach["tile_id"])
 
@@ -423,3 +424,27 @@ class TestDisconnectAboardTheShip:
             enter_ship(engine)
             engine.pop_state()
         assert len(_wrecks(engine)) == 1
+
+
+def test_creatures_can_breathe_where_the_players_changes_let_the_air_out():
+    """A door left open vents a room for good; whoever lives there after a reload is equipped for it."""
+    from game.creatures import is_immune
+
+    checked = 0
+    for name in ("Silent Hulk", "Drifting Barge", "Cold Freighter", "Old Tanker"):
+        engine, _ = new_game()
+        location = Location(name, "derelict", environment={"vacuum": 1})
+        engine.galaxy.systems[engine.galaxy.home_system].locations.append(location)
+        engine.push_state(TacticalState(location=location, depth=3))
+        gm = engine.game_map
+        gm.tiles[gm.tiles["tile_id"] == int(tile_types.door_closed["tile_id"])] = tile_types.door_open
+        engine.pop_state()
+        engine = _reload(engine)
+        _revisit(engine, name, depth=3)
+        gm = engine.game_map
+        gm.recalculate_hazards()
+        airless = gm.hazard_overlays["vacuum"]
+        in_vacuum = [c for c in _creatures(engine) if airless[c.x, c.y]]
+        checked += len(in_vacuum)
+        assert [c.name for c in in_vacuum if not is_immune(c, "vacuum")] == []
+    assert checked

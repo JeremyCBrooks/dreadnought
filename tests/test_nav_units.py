@@ -1,5 +1,7 @@
 """Tests for navigation unit collection and installation."""
 
+import pytest
+
 from game.entity import Entity
 from game.ship import Ship
 from tests.conftest import make_engine
@@ -70,6 +72,69 @@ class TestLocationHasNavUnit:
         b = get_nav_locations(123)
         assert a == b
         assert len(a) > 0  # sanity: at least one nav unit was placed
+
+
+def _explore(galaxy: Galaxy, rings: int) -> None:
+    """Visit every system within *rings* of home, closest first, as a thorough player would."""
+    visited = {galaxy.home_system}
+    while unvisited := [
+        (abs(s.gx) + abs(s.gy), name)
+        for name, s in galaxy.systems.items()
+        if name not in visited and abs(s.gx) + abs(s.gy) <= rings
+    ]:
+        _, name = min(unvisited)
+        visited.add(name)
+        galaxy.current_system = name
+        galaxy.arrive_at(name)
+
+
+def _nav_sites(galaxy: Galaxy) -> list[tuple[int, Location]]:
+    """(ring, location) of every nav unit placed so far."""
+    return [(abs(s.gx) + abs(s.gy), loc) for s in galaxy.systems.values() for loc in s.locations if loc.has_nav_unit]
+
+
+class TestEveryGalaxyCanBeWon:
+    # In these, every system of ring 1 was built without a derelict to hold its unit.
+    SHORT_OF_A_DERELICT = (12, 20, 64, 82)
+
+    @pytest.mark.parametrize("seed", [*SHORT_OF_A_DERELICT, *range(1, 9)])
+    def test_a_thorough_explorer_finds_exactly_six_units(self, seed):
+        galaxy = Galaxy(seed=seed)
+        _explore(galaxy, rings=8)
+        sites = _nav_sites(galaxy)
+        assert len(sites) == Ship().max_nav_units
+        assert all(loc.loc_type == "derelict" for _, loc in sites)
+
+    def test_a_full_ring_without_a_derelict_passes_its_unit_to_the_next(self):
+        galaxy = Galaxy(seed=20)
+        for cell in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            galaxy._occupied_positions.setdefault(cell, "somewhere")
+        galaxy._nav_unit_rings = {2: "somewhere"}
+        _build_derelicts_at(galaxy, [(3, 0), (0, -3)])
+        assert set(galaxy._nav_unit_rings) == {1, 2, 3}
+
+    def test_a_ring_that_can_still_grow_a_derelict_keeps_its_unit(self):
+        """Ring 1 has empty cells and no derelict yet: ring 2 must not take more than its own unit."""
+        galaxy = Galaxy(seed=20)
+        assert not galaxy._ring_is_full(1)
+        galaxy._nav_unit_rings = {2: "somewhere"}
+        _build_derelicts_at(galaxy, [(2, 0), (0, -2), (1, 1), (-1, -1)])
+        assert galaxy._nav_unit_rings == {2: "somewhere"}
+
+    def test_a_loaded_short_galaxy_hands_out_the_missing_unit(self):
+        """Saves made before the fix heal themselves as the player explores on."""
+        galaxy = Galaxy(seed=20)
+        galaxy._nav_unit_rings = {ring: "found" for ring in range(2, 7)}
+        _build_derelicts_at(galaxy, [(8, 0), (9, 0)])
+        assert set(galaxy._nav_unit_rings) == set(range(1, 7))
+
+
+def _build_derelicts_at(galaxy: Galaxy, cells: list[tuple[int, int]]) -> None:
+    """Generate systems at the free *cells*, with nothing but derelicts in them."""
+    galaxy._loc_types = ["derelict"]
+    for cell in cells:
+        if cell not in galaxy._occupied_positions:
+            galaxy._generate_system(*cell)
 
 
 # ---- Ship counter tests ----

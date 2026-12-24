@@ -617,5 +617,10 @@ def dict_to_engine(data: dict, engine: Engine) -> None:
 
     if data.get("mid_mission"):
         _finish_mission(engine)
+    if engine.ship is not None:
+        # Older saves can hold every nav unit without the Dreadnought having been placed.
+        from game.salvage import reveal_dreadnought_if_ready
+
+        reveal_dreadnought_if_ready(engine)
 
     engine.push_state(StrategicState(engine.galaxy))

@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from data.colors import NEUTRAL, PROMPT, WARNING
+from data.colors import PROMPT, WARNING
 
 if TYPE_CHECKING:
     import numpy as np
@@ -92,12 +92,15 @@ class CreatureAI:
         owner: Entity,
         engine: Engine,
         goal: tuple[int, int],
+        cost: np.ndarray | None = None,
     ) -> list[tuple[int, int]]:
+        """The steps from *owner* to *goal*, over *cost* (by default, everywhere it can go)."""
         import tcod.path
 
         from game.helpers import is_diagonal_blocked
 
-        cost = self._build_cost(owner, engine)
+        if cost is None:
+            cost = self._build_cost(owner, engine)
         # Ensure goal tile is passable in the cost array
         cost[goal[0], goal[1]] = max(cost[goal[0], goal[1]], 1)
 
@@ -147,6 +150,7 @@ class CreatureAI:
         gm = engine.game_map
 
         # Check for closed door
+        from game.creatures import announce
         from game.helpers import is_door_closed
         from world import tile_types
 
@@ -155,7 +159,7 @@ class CreatureAI:
                 gm.tiles[nx, ny] = tile_types.door_open
                 gm.invalidate_hazards()
                 gm.clear_fov_cache()
-                engine.message_log.add_message(f"The {owner.name} opens a door.", NEUTRAL)
+                announce(engine, nx, ny, f"The {owner.name} opens a door.")
                 return True  # consumed turn opening door
             return False  # can't open
 
@@ -198,6 +202,25 @@ class CreatureAI:
                 cost[e.x, e.y] = 0
         self._cached_cost = cost
         return cost.copy()
+
+    def _wander_cost(self, owner: Entity, engine: Engine) -> np.ndarray:
+        """Where *owner* goes when it is in no hurry: anywhere but through a door that holds the air in.
+
+        Opening one would vent the room, and whoever lives there with it. A
+        creature that is hunting or fleeing doesn't stop to think of that.
+        """
+        from game.helpers import get_door_tile_ids
+        from world.grid import neighbour_any
+
+        cost = self._build_cost(owner, engine)
+        vacuum = engine.game_map.hazard_overlays.get("vacuum")
+        if vacuum is None:
+            return cost
+        tiles = engine.game_map.tiles
+        closed_id, _ = get_door_tile_ids()
+        airtight = (tiles["tile_id"] == closed_id) & neighbour_any(vacuum) & neighbour_any(tiles["walkable"] & ~vacuum)
+        cost[airtight] = 0
+        return cost
 
     # ---- fleeing movement ----
 
@@ -269,7 +292,7 @@ class CreatureAI:
         import numpy as np
         import tcod.path
 
-        cost = self._build_cost(owner, engine)
+        cost = self._wander_cost(owner, engine)
         graph = tcod.path.SimpleGraph(cost=cost, cardinal=2, diagonal=3)
         pf = tcod.path.Pathfinder(graph)
         pf.add_root((owner.x, owner.y))
@@ -303,6 +326,12 @@ class CreatureAI:
         chosen = candidates[rng.randint(0, len(candidates) - 1)]
         return (int(chosen[0]), int(chosen[1]))
 
+    def planned_route(self, owner: Entity, engine: Engine) -> list[tuple[int, int]]:
+        """The tiles between *owner* and where it is wandering to; empty if it has no plans."""
+        if owner.ai_wander_goal is None or owner.ai_wander_goal == (owner.x, owner.y):
+            return []
+        return self._compute_path(owner, engine, owner.ai_wander_goal, self._wander_cost(owner, engine))
+
     def _wander(self, owner: Entity, engine: Engine) -> None:
         if not self._can_spend_move(owner, engine):
             return
@@ -317,7 +346,7 @@ class CreatureAI:
             if owner.ai_wander_goal is None:
                 return
         # Pathfind toward the goal
-        path = self._compute_path(owner, engine, owner.ai_wander_goal)
+        path = self.planned_route(owner, engine)
         if not path or not self._move_along_path(owner, engine, path):
             # Stuck - pick a new goal next turn
             owner.ai_wander_goal = None

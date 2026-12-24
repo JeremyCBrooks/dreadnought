@@ -319,6 +319,7 @@ class TacticalState(State):
 
     def _replay_changes(self, game_map, entry: dict) -> None:
         """Put back what the player already did here on an earlier visit (before a reload)."""
+        from game.creatures import acclimatise
         from game.helpers import remove_entities_at_indices
         from game.interdiction import apply_tile_changes
 
@@ -326,6 +327,7 @@ class TacticalState(State):
         consumed = getattr(self.location, "consumed_entities", None)
         if tile_changes:
             apply_tile_changes(game_map, tile_changes)
+            acclimatise(game_map)  # a door left open may have let the air out
         if consumed:
             # Creatures are left in: a revisit always finds the place lived in
             # again (see respawn_creatures), and these are its new residents.

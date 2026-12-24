@@ -202,6 +202,8 @@ def put_down(item: Entity, game_map: GameMap, x: int, y: int) -> bool:
     if spot is None:
         return False
     item.x, item.y = spot
+    item.drifting, item.drift_direction = False, (0, 0)
+    item.decompression_moves, item.decompression_direction = 0, (0, 0)
     game_map.entities.append(item)
     game_map.invalidate_entity_index()
     return True
@@ -241,12 +243,8 @@ def drop_belongings(entity: Entity, game_map: GameMap) -> None:
     if game_map.in_bounds(entity.x, entity.y) and game_map.is_walkable(entity.x, entity.y):
         drop_all_inventory(entity, game_map)
     for item in [i for i in entity.inventory if is_mission_item(i)]:
-        spot = nearest_walkable(game_map, entity.x, entity.y)
-        if spot is None:
-            break
-        entity.inventory.remove(item)
-        item.x, item.y = spot
-        game_map.entities.append(item)
+        if put_down(item, game_map, entity.x, entity.y):
+            entity.inventory.remove(item)
 
 
 def recalc_melee_power_ai(entity: Entity) -> None:

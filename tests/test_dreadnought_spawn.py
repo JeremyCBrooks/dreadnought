@@ -151,6 +151,40 @@ class TestSpawnDreadnought:
 # ---------------------------------------------------------------------------
 
 
+def _hem_in(galaxy: Galaxy, names: list[str]) -> None:
+    """Occupy every free cell around the systems *names*."""
+    for name in names:
+        system = galaxy.systems[name]
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                galaxy._occupied_positions.setdefault((system.gx + dx, system.gy + dy), "somewhere")
+
+
+class TestSpawnWhenTheDeepestSystemsAreHemmedIn:
+    def test_falls_back_to_the_next_deepest(self, expanded_galaxy):
+        galaxy = expanded_galaxy
+        depths = {name: s.depth for name, s in galaxy.systems.items()}
+        deepest = max(depths.values())
+        _hem_in(galaxy, [name for name, depth in depths.items() if depth == deepest])
+
+        name = galaxy.spawn_dreadnought()
+
+        assert galaxy.dreadnought_system == name
+        (parent,) = galaxy.systems[name].connections
+        assert depths[parent] < deepest
+        assert name in _bfs_reachable(galaxy, galaxy.home_system)
+
+    def test_prefers_the_deepest_when_there_is_room(self, expanded_galaxy):
+        galaxy = expanded_galaxy
+        depths = {name: s.depth for name, s in galaxy.systems.items()}
+        name = galaxy.spawn_dreadnought()
+        (parent,) = galaxy.systems[name].connections
+        assert depths[parent] == max(depths.values())
+
+
+# ---------------------------------------------------------------------------
+
+
 class TestDreadnoughtCore:
     def test_extract_core_yields_dreadnought_core(self):
         """Extracting reactor core in Dreadnought location yields dreadnought_core item."""

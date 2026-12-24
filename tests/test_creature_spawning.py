@@ -4,12 +4,18 @@ from __future__ import annotations
 
 import random
 from collections import Counter
+from itertools import islice
 
 import numpy as np
 import pytest
 
 from data.enemies import BOARDING, ENEMIES, creatures_for, enemy_by_name
+from game.creatures import community_of, is_immune
+from game.turn import advance_turn
+from tests.conftest import new_game
+from ui.tactical_state import TacticalState
 from world.dungeon_gen import generate_dungeon, respawn_creatures
+from world.galaxy import Location
 from world.loc_profiles import PROFILES
 
 SEEDS = range(1, 31)
@@ -106,3 +112,69 @@ def test_every_creature_records_its_species():
         game_map, _, _ = generate_dungeon(seed=seed, loc_type="derelict", depth=5, max_enemies=3)
         for creature in _creatures(game_map):
             assert creature.ai_config.get("species") in _BY_NAME
+
+
+# ---- Air ----
+
+
+def _airless(game_map) -> np.ndarray:
+    game_map.recalculate_hazards()
+    return game_map.hazard_overlays.get("vacuum", np.zeros((game_map.width, game_map.height), dtype=bool))
+
+
+def _needing_air(game_map) -> list:
+    return [c for c in _creatures(game_map) if not is_immune(c, "vacuum")]
+
+
+@pytest.mark.parametrize("loc_type", ["derelict", "asteroid", "starbase"])
+def test_nothing_starts_out_suffocating(loc_type):
+    lived_in_vacuum = 0
+    for seed in SEEDS:
+        game_map, rooms, _ = generate_dungeon(seed=seed, loc_type=loc_type, depth=3, max_enemies=3)
+        airless = _airless(game_map)
+        lived_in_vacuum += sum(bool(airless[c.x, c.y]) for c in _creatures(game_map) if c.organic)
+        assert not [c.name for c in _needing_air(game_map) if airless[c.x, c.y]]
+        respawn_creatures(game_map, rooms, max_enemies=3, seed=seed, loc_type=loc_type, depth=3)
+        assert not [c.name for c in _needing_air(game_map) if airless[c.x, c.y]]
+    assert lived_in_vacuum, "no seed put anything in vacuum, so this tested nothing"
+
+
+def test_creatures_in_pressurised_rooms_still_need_their_air():
+    """Venting a room full of pirates must go on working."""
+    pirates = [
+        c
+        for seed in SEEDS
+        for c in _needing_air(generate_dungeon(seed=seed, loc_type="derelict", depth=3, community="Pirate hideout")[0])
+    ]
+    assert len(pirates) > 20
+
+
+def test_placing_creatures_does_not_disturb_the_pressure_baseline():
+    """The first look at a place's air must not read as an explosive decompression."""
+    game_map, _, _ = generate_dungeon(seed=3, loc_type="derelict", depth=3)
+    assert game_map.hazard_overlays == {}
+    game_map.recalculate_hazards()
+    assert game_map.pending_decompression is None
+
+
+def _derelicts_home_to(community: str, count: int) -> list[Location]:
+    wrecks = (Location(f"Hulk {n}", "derelict", environment={"vacuum": 1}) for n in range(1000))
+    return list(islice((wreck for wreck in wrecks if community_of(wreck).name == community), count))
+
+
+@pytest.mark.parametrize("community", ["Pirate hideout", "Silent wreck"])
+def test_a_mission_does_not_kill_off_its_own_creatures(community):
+    """Whoever is in a wreck when the player arrives is still alive a while later."""
+    alive = total = 0
+    for wreck in _derelicts_home_to(community, 6):
+        engine, _ = new_game()
+        engine.push_state(TacticalState(location=wreck, depth=3))
+        residents = [c for c in _creatures(engine.game_map) if c.organic]
+        for _ in range(30):
+            engine.player.fighter.hp = engine.player.fighter.max_hp
+            engine.suit.refill_pools()
+            advance_turn(engine)
+        total += len(residents)
+        alive += sum(c.fighter.hp > 0 for c in residents)
+    assert total > 20
+    assert alive / total > 0.9

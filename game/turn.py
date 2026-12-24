@@ -55,15 +55,18 @@ def lose_to_space(engine: Engine, entity: Entity) -> None:
     """Kill and remove an entity that drifted off the map or into a hull.
 
     It must end up dead, not merely off the map: rosters that outlive the
-    map (boarding pirates) decide who is still a threat by HP.
+    map (boarding pirates) decide who is still a threat by HP. A loose
+    mission item is never lost: it fetches up on the nearest floor.
     """
-    from game.helpers import drop_belongings
+    from game.helpers import drop_belongings, is_mission_item, put_down
 
     if entity.fighter is not None:
         entity.fighter.hp = 0
     drop_belongings(entity, engine.game_map)
     if entity in engine.game_map.entities:
         engine.game_map.entities.remove(entity)
+    if is_mission_item(entity) and put_down(entity, engine.game_map, entity.x, entity.y):
+        engine.message_log.add_message(f"The {entity.name} snags on the wreckage and is dragged back aboard.", _GREY)
 
 
 def _process_decompression(engine: Engine) -> None:

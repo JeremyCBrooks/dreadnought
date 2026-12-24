@@ -18,6 +18,9 @@ _LOW_GRAVITY_TYPES = frozenset({"asteroid", "derelict"})
 DREADNOUGHT_SYSTEM_NAME = "Dreadnought"
 DREADNOUGHT_LOCATION_NAME = "The Dreadnought"
 
+# Rings (grid distance from home) that each hold one navigation unit.
+_NAV_UNIT_RINGS = range(1, 7)
+
 # 8 cardinal/diagonal direction vectors
 _DIRECTIONS = [
     (0, -1),
@@ -168,17 +171,35 @@ class Galaxy:
         self.systems[name] = system
         self._occupied_positions[(gx, gy)] = name
 
-        # Assign nav unit: one per ring (1-6), only in derelicts
-        ring = abs(gx) + abs(gy)
-        if 1 <= ring <= 6 and ring not in self._nav_unit_rings:
-            nav_rng = random.Random(base_seed ^ 0x4E415631)
-            derelicts = [loc for loc in locations if loc.loc_type == "derelict"]
-            if derelicts:
-                chosen = nav_rng.choice(derelicts)
-                chosen.has_nav_unit = True
-                self._nav_unit_rings[ring] = chosen.name
-
+        self._assign_nav_unit(system, random.Random(base_seed ^ 0x4E415631))
         return system
+
+    def _assign_nav_unit(self, system: StarSystem, rng: random.Random) -> None:
+        """Hide a navigation unit in one of *system*'s derelicts, if one is still owed there."""
+        derelicts = [loc for loc in system.locations if loc.loc_type == "derelict"]
+        owed = self._nav_unit_owed_at(abs(system.gx) + abs(system.gy))
+        if not derelicts or owed is None:
+            return
+        chosen = rng.choice(derelicts)
+        chosen.has_nav_unit = True
+        self._nav_unit_rings[owed] = chosen.name
+
+    def _nav_unit_owed_at(self, ring: int) -> int | None:
+        """Which ring's unit a derelict in *ring* should hold, or None if there is none to place.
+
+        Its own ring's comes first. A ring can fill up without a single
+        derelict, and the game can't be won a unit short, so that ring's unit
+        goes further out. Past the last ring any missing unit is handed out.
+        """
+        missing = [r for r in _NAV_UNIT_RINGS if r not in self._nav_unit_rings]
+        if ring in missing:
+            return ring
+        beyond = ring > _NAV_UNIT_RINGS[-1]
+        return next((r for r in missing if beyond or (r < ring and self._ring_is_full(r))), None)
+
+    def _ring_is_full(self, ring: int) -> bool:
+        """True once every grid cell at distance *ring* (1 or more) from home holds a system."""
+        return sum(abs(x) + abs(y) == ring for x, y in self._occupied_positions) == 4 * ring
 
     def claim_name(self, name: str) -> bool:
         """Reserve *name* for a system or location. Returns False if it is already taken."""
@@ -336,8 +357,23 @@ class Galaxy:
         for name, sys in self.systems.items():
             sys.depth = distances.get(name, 0)
 
+    def _deepest_free_position(self, rng: random.Random) -> tuple[StarSystem, tuple[int, int]]:
+        """The deepest system with an empty grid cell beside it, and that cell.
+
+        The deepest systems can all be hemmed in, so shallower ones are tried
+        too. The grid is endless, so some system always has room.
+        """
+        for system in sorted(self.systems.values(), key=lambda s: (-s.depth, s.name)):
+            dirs = list(_DIRECTIONS)
+            rng.shuffle(dirs)
+            for dx, dy in dirs:
+                pos = (system.gx + dx, system.gy + dy)
+                if pos not in self._occupied_positions:
+                    return system, pos
+        raise AssertionError("a finite galaxy always has a free cell at its edge")
+
     def spawn_dreadnought(self) -> str:
-        """Spawn the Dreadnought system beyond the deepest explored system.
+        """Spawn the Dreadnought system beyond the deepest system with room beside it.
 
         Idempotent: returns existing system name if already spawned.
         """
@@ -346,32 +382,7 @@ class Galaxy:
 
         rng = random.Random(self.seed ^ 0xDEAD0000)
 
-        # Find deepest systems, deterministic tie-breaking
-        max_depth = max(s.depth for s in self.systems.values())
-        deepest = sorted(
-            [s for s in self.systems.values() if s.depth == max_depth],
-            key=lambda s: (-s.depth, s.name),
-        )
-
-        # Try each deepest system's 8 directions for an unoccupied grid position
-        parent = None
-        target_pos = None
-        for sys in deepest:
-            dirs = list(_DIRECTIONS)
-            rng.shuffle(dirs)
-            for d in dirs:
-                pos = (sys.gx + d[0], sys.gy + d[1])
-                if pos not in self._occupied_positions:
-                    parent = sys
-                    target_pos = pos
-                    break
-            if parent is not None:
-                break
-
-        if parent is None:
-            raise RuntimeError("No unoccupied position found for Dreadnought")
-
-        gx, gy = target_pos
+        parent, (gx, gy) = self._deepest_free_position(rng)
         name = DREADNOUGHT_SYSTEM_NAME
         self._used_names.add(name)
 
