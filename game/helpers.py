@@ -38,6 +38,17 @@ def missing_entity_indices(pristine: list[Entity], game_map: GameMap) -> list[in
     return [i for i, e in enumerate(pristine) if id(e) not in on_map]
 
 
+def item_records(entities: list[Entity]) -> dict[int, tuple[int, int, dict]]:
+    """Where each item among *entities* lies and the state it is in, by index."""
+    return {i: (e.x, e.y, dict(e.item)) for i, e in enumerate(entities) if e.item is not None}
+
+
+def altered_item_indices(pristine: list[Entity], records: dict[int, tuple[int, int, dict]]) -> list[int]:
+    """Indices of the *pristine* items that have been used or moved since *records* was made of them."""
+    now = item_records(pristine)
+    return [i for i, record in records.items() if now.get(i) != record]
+
+
 def remove_entities_at_indices(pristine: list[Entity], indices: list[int], game_map: GameMap) -> None:
     """Remove the *pristine* entities at *indices* from *game_map* (in place; the list may be shared)."""
     doomed = {id(pristine[i]) for i in indices if 0 <= i < len(pristine)}

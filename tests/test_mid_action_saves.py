@@ -12,9 +12,10 @@ import random
 import pytest
 
 from engine.game_state import Engine
-from game.actions import DropAction
+from game.actions import DropAction, PickupAction
 from game.entity import Entity
 from game.factories import build_enemy
+from game.helpers import find_drop_tile
 from game.interdiction import current_interdiction, resolve_if_cleared, tile_in_player_ship_region
 from tests.conftest import enter_ship, make_heal_item, new_game
 from tests.test_pirate_wreck import (
@@ -249,6 +250,76 @@ class TestThingsLeftBehind:
             for saved in system["locations"]:
                 saved.pop("left_items", None)
         assert _location(_load(data), location.name).left_items == []
+
+
+class TestItemsThePlaceWasGeneratedWith:
+    """Picked up, used or moved, then left there again: a reload must not bring back the original."""
+
+    @staticmethod
+    def _found_item():
+        """A mission somewhere with an item that wears lying on the floor since it was generated."""
+        engine, location = _mission_site()
+        item = next(e for e in engine.game_map.entities if e.item and "durability" in e.item)
+        return engine, location, item
+
+    @staticmethod
+    def _floor(engine) -> list[tuple]:
+        return sorted((e.name, e.x, e.y, sorted(e.item.items())) for e in engine.game_map.entities if e.item)
+
+    def _pick_up(self, engine, item) -> None:
+        engine.player.x, engine.player.y = item.x, item.y
+        engine.game_map.invalidate_entity_index()
+        assert PickupAction().perform(engine, engine.player)
+        assert item in engine.player.inventory
+
+    def _put_back(self, engine, item, x: int, y: int) -> None:
+        engine.player.x, engine.player.y = x, y
+        engine.game_map.invalidate_entity_index()
+        assert DropAction(engine.player.inventory.index(item)).perform(engine, engine.player) == 1
+
+    def _after_a_reload(self, engine, location):
+        engine = _reload(engine)
+        _revisit(engine, location.name)
+        return engine
+
+    def test_a_used_item_put_back_where_it_was_found_stays_used(self):
+        engine, location, item = self._found_item()
+        x, y = item.x, item.y
+        self._pick_up(engine, item)
+        item.item["durability"] -= 1
+        self._put_back(engine, item, x, y)
+        assert (item.x, item.y) == (x, y)
+        floor = self._floor(engine)
+        for _ in range(2):  # once from the live game, once from a game that was itself loaded
+            engine = self._after_a_reload(engine, location)
+            assert self._floor(engine) == floor
+
+    def test_an_item_moved_to_another_spot_stays_there(self):
+        engine, location, item = self._found_item()
+        self._pick_up(engine, item)
+        x, y = find_drop_tile(engine.game_map, *_other_room_centre(engine, item))
+        self._put_back(engine, item, x, y)
+        floor = self._floor(engine)
+        assert self._floor(self._after_a_reload(engine, location)) == floor
+
+    def test_an_item_taken_away_does_not_come_back(self):
+        engine, location, item = self._found_item()
+        self._pick_up(engine, item)
+        floor = self._floor(engine)
+        assert self._floor(self._after_a_reload(engine, location)) == floor
+
+    def test_an_untouched_item_is_not_recorded(self):
+        engine, location, _ = self._found_item()
+        floor = self._floor(engine)
+        data = _save(engine)
+        assert _location(_load(data), location.name).left_items == []
+        assert self._floor(self._after_a_reload(engine, location)) == floor
+
+
+def _other_room_centre(engine, item: Entity) -> tuple[int, int]:
+    """The room centre furthest from *item*."""
+    rooms = next(entry["rooms"] for entry in engine.area_cache.values() if entry["game_map"] is engine.game_map)
+    return max((room.center for room in rooms), key=lambda c: abs(c[0] - item.x) + abs(c[1] - item.y))
 
 
 def _creatures(engine) -> list[Entity]:

@@ -258,3 +258,43 @@ def test_gas_o2_drain_respects_disable_oxygen():
     hazard = {"type": "gas", "damage": 1, "equipment_damage": False, "dot": 0, "duration": 0}
     trigger_hazard(engine, hazard, "Vent")
     assert engine.suit.current_pools["vacuum"] == 50
+
+
+class TestAWeaponBrokenByAHazard:
+    """A broken melee weapon stops helping the moment it breaks, not whenever power is next worked out."""
+
+    @staticmethod
+    def _shocked(durability: int, spare: bool = False):
+        from game.loadout import Loadout, recalc_melee_power
+        from tests.conftest import force_rng, make_engine, make_melee_weapon
+
+        engine = make_engine()
+        player = engine.player
+        weapon = make_melee_weapon(value=3)
+        weapon.item |= {"durability": durability, "max_durability": 5}
+        player.inventory.append(weapon)
+        player.loadout = Loadout(slot1=weapon)
+        if spare:
+            other = make_melee_weapon(name="Spare", value=1)
+            other.item.pop("durability", None)  # nothing to break: the first weapon takes the damage
+            player.inventory.append(other)
+            player.loadout.equip(other)
+        recalc_melee_power(player)
+        armed = player.fighter.power
+        force_rng(engine, 0.0)
+        trigger_hazard(engine, {"type": "electric", "damage": 1, "equipment_damage": True}, "Console")
+        assert weapon.item["durability"] == durability - 1
+        return player, armed
+
+    def test_its_bonus_is_gone_at_once(self):
+        player, armed = self._shocked(durability=1)
+        assert armed == player.fighter.base_power + 3
+        assert player.fighter.power == player.fighter.base_power
+
+    def test_a_second_weapon_takes_over(self):
+        player, _ = self._shocked(durability=1, spare=True)
+        assert player.fighter.power == player.fighter.base_power + 1
+
+    def test_a_weapon_that_is_only_damaged_keeps_its_bonus(self):
+        player, armed = self._shocked(durability=2)
+        assert player.fighter.power == armed

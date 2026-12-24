@@ -11,7 +11,7 @@ from data.colors import (
     HAZARD_RADIATION,
     HAZARD_STRUCTURAL,
 )
-from game.loadout import has_usable_durability
+from game.loadout import has_usable_durability, recalc_melee_power
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -50,6 +50,7 @@ def _apply_equipment_damage(engine: Engine, player: Entity) -> None:
     victim.item["durability"] = max(0, victim.item.get("durability", 1) - 1)
     if victim.item["durability"] <= 0:
         victim.item["damaged"] = True
+        recalc_melee_power(player)
         engine.message_log.add_message(f"Your {victim.name} is damaged beyond use!", HAZARD_EXPLOSIVE)
     else:
         engine.message_log.add_message(f"Your {victim.name} is damaged!", HAZARD_ELECTRIC)

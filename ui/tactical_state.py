@@ -125,6 +125,7 @@ class TacticalState(State):
         layout = self._layout
         loc_type = self.location.loc_type if self.location else "derelict"
         from game.creatures import community_of, restore_accounts
+        from game.helpers import item_records
 
         community = community_of(self.location) if self.location else None
         community_name = community.name if community else None
@@ -191,6 +192,7 @@ class TacticalState(State):
                 # The place as generated, to tell what the player has changed since.
                 "pristine_tiles": game_map.tiles["tile_id"].copy(),
                 "pristine_entities": list(game_map.entities),
+                "pristine_items": item_records(game_map.entities),
             }
             self._replay_changes(game_map, engine.area_cache[key])
 
@@ -354,7 +356,7 @@ class TacticalState(State):
         """Record on the location what the player changed here, so a save keeps it."""
         if self.location is None or not hasattr(self.location, "tile_changes"):
             return
-        from game.helpers import changed_tiles, items_left_behind, missing_entity_indices
+        from game.helpers import altered_item_indices, changed_tiles, items_left_behind, missing_entity_indices
 
         wreck = getattr(self.location, "wreck", None)
         if wreck is not None:
@@ -365,9 +367,14 @@ class TacticalState(State):
         entry = engine.area_cache.get(_area_key(self.location))
         if not entry or "pristine_tiles" not in entry or entry["game_map"] is not engine.game_map:
             return
-        self.location.left_items = items_left_behind(entry["pristine_entities"], engine.game_map)
+        pristine = entry["pristine_entities"]
+        # An item used or moved is not the one regenerating would bring back:
+        # that one is gone, and this one was left here in its place.
+        altered = set(altered_item_indices(pristine, entry["pristine_items"]))
+        as_generated = [e for i, e in enumerate(pristine) if i not in altered]
+        self.location.left_items = items_left_behind(as_generated, engine.game_map)
         self.location.tile_changes = changed_tiles(entry["pristine_tiles"], engine.game_map)
-        self.location.consumed_entities = missing_entity_indices(entry["pristine_entities"], engine.game_map)
+        self.location.consumed_entities = sorted(altered.union(missing_entity_indices(pristine, engine.game_map)))
 
     @staticmethod
     def _bring_salvage_home(engine: Engine, player: Entity) -> None:
