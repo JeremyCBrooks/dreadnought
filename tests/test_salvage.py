@@ -22,7 +22,7 @@ def test_reactor_core_becomes_fuel_and_leaves_the_inventory():
 
     assert engine.ship.fuel == 7
     assert [i.name for i in inventory] == ["Medkit"]
-    assert "Reactor core converted to fuel. (+5 fuel)" in _texts(engine)
+    assert "Reactor Core converted to fuel. (+5 fuel)" in _texts(engine)
 
 
 def test_reactor_core_at_a_full_tank_is_consumed_silently():

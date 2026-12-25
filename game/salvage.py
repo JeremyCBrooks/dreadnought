@@ -17,12 +17,6 @@ if TYPE_CHECKING:
 type SalvageHandler = Callable[[Engine, Entity], None]
 
 
-def _convert_reactor_core(engine: Engine, core: Entity) -> None:
-    added = engine.ship.add_fuel(core.item["value"])
-    if added > 0:
-        engine.message_log.add_message(f"Reactor core converted to fuel. (+{added} fuel)", EQUIP_MSG)
-
-
 def _install_nav_unit(engine: Engine, unit: Entity) -> None:
     engine.ship.add_nav_unit()
     engine.message_log.add_message("Navigation unit installed.", (0, 255, 200))
@@ -99,22 +93,35 @@ def reveal_dreadnought_if_ready(engine: Engine) -> None:
     )
 
 
-def _refuel(engine: Engine, cell: Entity) -> None:
-    """Empty a fuel cell into the tank, or keep it if there is no room for all of it."""
-    ship = engine.ship
-    if ship.max_fuel - ship.fuel < cell.item["value"]:
-        ship.add_cargo(cell)
+# Whatever the ship can burn: loose fuel cells, and the cores of other ships.
+_FUEL_TYPES = frozenset({"fuel", "reactor_core"})
+
+
+def _burn(engine: Engine, source: Entity) -> bool:
+    """Turn *source* into fuel if the tank has room for all of it. Returns True if it did."""
+    ship, fuel = engine.ship, source.item["value"]
+    if ship.max_fuel - ship.fuel < fuel:
+        return False
+    ship.add_fuel(fuel)
+    engine.message_log.add_message(f"{source.name} converted to fuel. (+{fuel} fuel)", EQUIP_MSG)
+    return True
+
+
+def _refuel(engine: Engine, source: Entity) -> None:
+    """Burn what was brought back, or put it in the hold if some of it would go to waste."""
+    if _burn(engine, source):
         return
-    ship.add_fuel(cell.item["value"])
-    engine.message_log.add_message(f"{cell.name} emptied into the tank. (+{cell.item['value']} fuel)", EQUIP_MSG)
+    engine.ship.add_cargo(source)
+    engine.message_log.add_message(
+        f"The tank has no room for all of the {source.name}. It goes in the hold until it is needed.", EQUIP_MSG
+    )
 
 
 def refuel_from_hold(engine: Engine) -> None:
-    """Use up whatever fuel cells in the hold there is room in the tank for."""
-    cells = [item for item in engine.ship.cargo if item.item and item.item.get("type") == "fuel"]
-    for cell in cells:
-        engine.ship.remove_cargo(cell)
-        _refuel(engine, cell)
+    """Burn whatever in the hold there is room in the tank for."""
+    for source in [item for item in engine.ship.cargo if item.item and item.item.get("type") in _FUEL_TYPES]:
+        if _burn(engine, source):
+            engine.ship.remove_cargo(source)
 
 
 def _hang_up_suit(engine: Engine, suit: Entity) -> None:
@@ -129,7 +136,7 @@ def _hang_up_suit(engine: Engine, suit: Entity) -> None:
 # Item type → (what the ship does with one, what happens after all of that type are in).
 # Order is the order the messages appear in. Add a salvage type here, nowhere else.
 _SALVAGE: dict[str, tuple[SalvageHandler, Callable[[Engine], None] | None]] = {
-    "reactor_core": (_convert_reactor_core, None),
+    "reactor_core": (_refuel, None),
     "fuel": (_refuel, refuel_from_hold),
     "suit": (_hang_up_suit, None),
     "nav_unit": (_install_nav_unit, reveal_dreadnought_if_ready),

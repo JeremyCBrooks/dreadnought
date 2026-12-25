@@ -223,6 +223,7 @@ class CargoState(State):
     def on_render(self, console: Any, engine: Engine) -> None:
         from data.colors import DIALOG_BG, HEADER_TITLE, TAB_SELECTED, TAB_UNSELECTED
         from game.entity import PLAYER_MAX_INVENTORY
+        from ui.item_note import NOTE_HEIGHT, print_item_note
 
         cw, ch = engine.CONSOLE_WIDTH, engine.CONSOLE_HEIGHT
         bw = min(65, cw - 10)
@@ -241,7 +242,7 @@ class CargoState(State):
         console.print(x=bx + 2, y=by + 3, string=f"PERSONAL ({cap}/{PLAYER_MAX_INVENTORY})", fg=p_color)
         console.print(x=bx + bw // 2, y=by + 3, string="SHIP CARGO", fg=c_color)
 
-        max_visible = max(0, bh - 8)
+        max_visible = max(0, bh - 8 - NOTE_HEIGHT)
         row = by + 5
         label_width = bw // 2 - 4
 
@@ -274,6 +275,9 @@ class CargoState(State):
             string=self._footer_text(),
             fg=DARK_GRAY,
         )
+        items = self._combined_personal(engine) if self._section == _PERSONAL else cargo_items
+        if self.selected < len(items):
+            print_item_note(console, items[self.selected][0].item, bx + 2, by + bh - 3, bw - 4)
 
     def _footer_text(self) -> str:
         base = "[LEFT/RIGHT] Switch [ENTER] Transfer"

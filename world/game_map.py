@@ -331,6 +331,8 @@ class GameMap:
         if visible_only and not self.visible[x, y]:
             return [("You recall this area dimly.", (90, 90, 110))]
 
+        from game.item_notes import item_note
+
         tid = int(self.tiles["tile_id"][x, y])
         name, flavor = tile_types.describe_tile(tid, biome=self.biome)
         lines: list[tuple[str, tuple[int, int, int]]] = [
@@ -357,6 +359,8 @@ class GameMap:
                     lines.append(("[e] to interact.", (200, 220, 150)))
             elif entity.item:
                 lines.append((f"You see {entity.name} ({entity.char}) lying here.", (180, 200, 255)))
+                if note := item_note(entity.item):
+                    lines.append((note, (160, 170, 200)))
             elif getattr(entity, "interactable", None):
                 lines.append((f"{entity.name} ({entity.char}) - [e] to interact.", (200, 220, 150)))
         return lines

@@ -442,7 +442,7 @@ def test_explore_ship_on_exit_converts_reactor_core_to_fuel():
 
     assert engine.ship.fuel == 7
     assert core not in engine.saved_player["inventory"]
-    assert "Reactor core converted to fuel. (+5 fuel)" in [m[0] for m in engine.message_log.messages]
+    assert "Reactor Core converted to fuel. (+5 fuel)" in [m[0] for m in engine.message_log.messages]
 
 
 def test_explore_ship_on_exit_keeps_ordinary_items_in_the_inventory():

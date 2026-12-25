@@ -44,7 +44,8 @@ You set out with a Bent Pipe, a Med-kit and an O2 Canister. You will die, but th
 - **Pressure lights** - a red light on a door means vacuum behind it. The game asks before you do anything that would kill you outright
 - **Rest** - every jump heals 2 HP
 - **The Dreadnought** - a different ship every game. What you destroy aboard it is not replaced, so you can fall back, recover and return
-- **Fuel** - reactor cores and Fuel Cells
+- **Fuel** - a Fuel Cell is worth 2 and a reactor core 5, once back aboard. What the tank has no room for waits in the hold. With an empty tank and nothing in the hold you can only drift, and the game asks first
+- **Item notes** - the inventory, cargo and trade screens say what the selected item is for
 - **The death screen** names what killed you
 
 The whole curve is in `data/regions.py`.
@@ -154,6 +155,7 @@ game/
   environment.py                 Hazard propagation, decompression
   hazards.py                     Hazard effects, DoT, equipment damage
   consumables.py                 Consumable use (heal, repair, O2)
+  item_notes.py                  What each kind of item is for, in a sentence
   creatures.py                   Communities, temperaments, feuds and threat ratings
   caution.py                     Which actions need a warning first
   epitaph.py                     How the player dies, and what the death screen says

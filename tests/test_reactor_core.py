@@ -93,7 +93,7 @@ def test_reactor_core_converts_to_fuel_on_exit():
     assert all(i.item.get("type") != "reactor_core" for i in saved_inv)
 
 
-def test_reactor_core_fuel_capped_at_max():
+def test_reactor_core_that_would_overflow_the_tank_is_kept():
     from game.ship import Ship
     from ui.tactical_state import TacticalState
 
@@ -115,7 +115,8 @@ def test_reactor_core_fuel_capped_at_max():
     state._death_cause = None
     state.on_exit(engine)
 
-    assert engine.ship.fuel == 10  # capped at max
+    assert engine.ship.fuel == 7
+    assert core in engine.ship.cargo  # for when there is room for all of it
 
 
 def test_reactor_core_no_conversion_without_ship():

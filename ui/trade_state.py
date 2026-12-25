@@ -5,9 +5,11 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Any
 
 from data.colors import DARK_GRAY, DIALOG_BG, GRAY, HEADER_TEXT, HEADER_TITLE, INTERACT_LOOT, WARNING, WHITE
+from data.items import build_item_data, item_definition
 from engine.game_state import State
 from game.creatures import update_account
 from game.trade import list_price, sale_value
+from ui.item_note import NOTE_HEIGHT, print_item_note
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -66,7 +68,6 @@ class TradeState(State):
         if not engine.player.can_carry():
             engine.message_log.add_message("Inventory full.", WARNING)
             return
-        from data.items import item_definition
         from game.factories import build_item_entity
 
         engine.player.inventory.append(build_item_entity(item_definition(name)))
@@ -106,6 +107,15 @@ class TradeState(State):
 
     # ---- drawing ----
 
+    def _selected_item(self, engine: Engine) -> dict[str, Any] | None:
+        """The data of the item under the cursor, whichever side of the counter it is on."""
+        index = self.selected[self.column]
+        if index >= len(self._rows(engine)):
+            return None
+        if self.column == "sell":
+            return engine.player.inventory[index].item
+        return build_item_data(item_definition(self.stock[index]))
+
     def on_render(self, console: Any, engine: Engine) -> None:
         cw, ch = engine.CONSOLE_WIDTH, engine.CONSOLE_HEIGHT
         bw, bh = min(70, cw - 10), min(26, ch - 10)
@@ -127,7 +137,7 @@ class TradeState(State):
             console.print(x=x, y=by + 5, string=heading, fg=HEADER_TEXT if active else DARK_GRAY)
             if not rows:
                 console.print(x=x, y=by + 7, string="(nothing)", fg=DARK_GRAY)
-            for i, (name, value) in enumerate(rows[: bh - 10]):
+            for i, (name, value) in enumerate(rows[: bh - 10 - NOTE_HEIGHT]):
                 chosen = active and i == self.selected[column]
                 affordable = column == "sell" or value <= self.credit
                 color = WHITE if chosen else (GRAY if affordable else DARK_GRAY)
@@ -135,6 +145,7 @@ class TradeState(State):
                 console.print(x=x, y=by + 7 + i, string=line, fg=color)
                 console.print(x=x + col_w - 3, y=by + 7 + i, string=f"{value:>2}", fg=color)
 
+        print_item_note(console, self._selected_item(engine), bx + 2, by + bh - 3, bw - 4)
         console.print(
             x=bx + 2,
             y=by + bh - 2,

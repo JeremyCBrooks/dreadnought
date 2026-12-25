@@ -136,6 +136,7 @@ class InventoryState(State):
         by = (ch - bh) // 2
         from data.colors import DIALOG_BG, HEADER_TITLE
         from game.consumables import charges_left
+        from ui.item_note import NOTE_HEIGHT, print_item_note
 
         console.draw_rect(bx, by, bw, bh, ch=32, bg=DIALOG_BG)
 
@@ -143,7 +144,7 @@ class InventoryState(State):
         console.print(x=bx + (bw - len(title)) // 2, y=by + 1, string=title, fg=HEADER_TITLE)
 
         label_width = bw - 4
-        max_visible = max(0, bh - 6)
+        max_visible = max(0, bh - 6 - NOTE_HEIGHT)
         row = by + 3
 
         combined = self._combined_items(engine)
@@ -165,6 +166,8 @@ class InventoryState(State):
                 if label_width > 3 and len(line) > label_width:
                     line = line[: label_width - 3] + "..."
                 console.print(x=bx + 2, y=row + j, string=line, fg=color)
+            if self.selected < len(combined):
+                print_item_note(console, combined[self.selected][0].item, bx + 2, by + bh - 3, label_width)
 
         console.print(
             x=bx + 2,
