@@ -34,7 +34,7 @@ _GENERATORS = {
 
 
 def _rolls_hull_breach(profile: LocationProfile, rng: random.Random) -> bool:
-    """Whether this hulled map gets breaches. Draws only when the chance is genuinely uncertain."""
+    """Whether a hulled map nobody has been briefed on gets breaches. Draws only when the chance is uncertain."""
     if profile.hull_breach_chance >= 1.0:
         return True
     return profile.hull_breach_chance > 0.0 and rng.random() < profile.hull_breach_chance
@@ -55,12 +55,14 @@ def generate_dungeon(
     player_ship: bool = False,
     depth: int = 0,
     community: str | None = None,
+    breached: bool | None = None,
 ) -> tuple[GameMap, list[RectRoom], tuple[int, int] | None]:
     """Returns (game_map, rooms, exit_pos).
 
     The place is home to one *community* of *loc_type* (picked from the seed
     when not given). Creatures draw from their own random stream, so the same
-    seed always builds the same place whatever lives in it.
+    seed always builds the same place whatever lives in it. *breached* says
+    whether the hull has holes in it; left out, the kind of place decides.
     """
     rng = random.Random(seed)
     creature_rng = _creature_rng(seed)
@@ -138,8 +140,7 @@ def generate_dungeon(
         # Re-enforce walls around airlock corridors (hull cleanup may
         # have converted them to space, creating diagonal gaps).
         _enforce_airlock_walls(game_map, wall_tile)
-        # Hull breaches - starbases only have a 20% chance; player ship never has breaches
-        if not player_ship and _rolls_hull_breach(profile, rng):
+        if not player_ship and (_rolls_hull_breach(profile, rng) if breached is None else breached):
             _place_hull_breaches(game_map, rng, wall_tile)
 
     # Hull breaches for asteroid/organic maps

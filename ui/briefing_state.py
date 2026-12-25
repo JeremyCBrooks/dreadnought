@@ -18,6 +18,7 @@ from data.colors import (
     WARNING,
     WHITE,
 )
+from data.hazards import CONDITION_NOTES
 from engine.game_state import State
 
 if TYPE_CHECKING:
@@ -48,6 +49,15 @@ def _threat_level(env: dict | None, depth: int, hostiles: bool = True) -> str:
     return "HIGH"
 
 
+def _suit_summary(suit: Suit) -> str:
+    """What a suit is good for, in the units the player will spend it in."""
+    parts = [f"DEF+{suit.defense_bonus}"]
+    for hazard, amount in suit.resistances.items():
+        turns = amount * suit.DRAIN_INTERVAL
+        parts.append(f"{turns} turns of oxygen" if hazard == "vacuum" else f"{hazard} {turns}")
+    return ", ".join(parts)
+
+
 class BriefingState(State):
     """Shows mission intel and suit picker before deploying. [ENTER] to deploy."""
 
@@ -65,11 +75,15 @@ class BriefingState(State):
         if engine.ship is not None:
             engine.ship.cargo.extend(engine.mission_loadout)
         engine.mission_loadout = []
-        if engine.suit:
-            for i, s in enumerate(self._suits):
-                if s.name == engine.suit.name:
-                    self._suit_index = i
-                    break
+        # The suit worn last time, unless it is no use where they are going.
+        worn = engine.suit.name if engine.suit else None
+        self._suit_index = next((i for i, s in enumerate(self._suits) if s.name == worn), 0)
+        if self._lacks_oxygen(self._suits[self._suit_index]):
+            self._suit_index = next(i for i, s in enumerate(self._suits) if not self._lacks_oxygen(s))
+
+    def _lacks_oxygen(self, suit: Suit) -> bool:
+        """True if there is vacuum here and *suit* carries nothing to breathe."""
+        return "vacuum" in (self.location.environment or {}) and "vacuum" not in suit.resistances
 
     def ev_key(self, engine: Engine, event: Any) -> bool:
         from engine.keys import cancel_keys, confirm_keys, move_keys
@@ -151,7 +165,8 @@ class BriefingState(State):
         if env:
             for hazard_type, severity in env.items():
                 label = hazard_type.replace("_", " ").title()
-                console.print(x=bx + 4, y=y, string=f"- {label} (severity: {severity})", fg=WARNING)
+                note = CONDITION_NOTES.get(hazard_type, f"severity: {severity}")
+                console.print(x=bx + 4, y=y, string=f"- {label}: {note}", fg=WARNING)
                 y += 1
         else:
             console.print(x=bx + 4, y=y, string="None detected", fg=THREAT_LOW)
@@ -164,10 +179,11 @@ class BriefingState(State):
         for i, suit in enumerate(self._suits):
             prefix = ">" if i == self._suit_index else " "
             color = WHITE if i == self._suit_index else GRAY
-            res_str = ", ".join(f"{k}:{v}" for k, v in suit.resistances.items())
-            label = f"{prefix} {suit.name} (DEF+{suit.defense_bonus}, {res_str})"
+            label = f"{prefix} {suit.name} ({_suit_summary(suit)})"
             console.print(x=bx + 4, y=y, string=label[: max(1, bw - 6)], fg=color)
             y += 1
+        if self._suits and self._lacks_oxygen(self._suits[self._suit_index]):
+            console.print(x=bx + 4, y=y, string="NO OXYGEN! You will suffocate where there is no air.", fg=THREAT_HIGH)
 
         console.print(
             x=bx + 2,

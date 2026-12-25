@@ -25,6 +25,7 @@ from data.colors import (
     SCAN_MSG,
     WARNING,
 )
+from game.caution import held_back
 
 
 def _calc_damage(engine: Engine, attacker: Entity, target: Entity, base_power: int) -> int:
@@ -141,6 +142,9 @@ def _try_steal(engine: Engine, thief: Entity, target: Entity) -> None:
 
 
 class Action:
+    # Set once the player has been asked whether they mean it (see game.caution).
+    confirmed: bool = False
+
     def perform(self, engine: Engine, entity: Entity) -> int:
         """Execute the action. Return number of ticks consumed (0 = no-op)."""
         raise NotImplementedError
@@ -230,6 +234,15 @@ class BumpAction(Action):
                 entity.x, entity.y = dest_x, dest_y
                 engine.game_map.invalidate_entity_index()
                 return 1
+            if _means_no_harm(engine, target) and held_back(
+                engine,
+                entity,
+                self,
+                f"ATTACK THE {target.name.upper()}?",
+                "It means you no harm.",
+                "It won't forget, and nor will its friends.",
+            ):
+                return 0
             return MeleeAction(target).perform(engine, entity)
 
         # Check for airlock→space transition
@@ -246,6 +259,15 @@ class BumpAction(Action):
             # airlock door, or hull breach
             on_airlock = cur_tid in (airlock_tid, ext_open_tid, hull_breach_tid)
             if dest_tid == space_tid and on_airlock:
+                if held_back(
+                    engine,
+                    entity,
+                    self,
+                    "STEP INTO SPACE?",
+                    "There is nothing out there to hold on to.",
+                    "You will drift until you die.",
+                ):
+                    return 0
                 # Step into the void
                 entity.x = dest_x
                 entity.y = dest_y
@@ -307,6 +329,15 @@ class DropAction(Action):
         engine.game_map.invalidate_entity_index()
         engine.message_log.add_message(f"You drop the {item.name}.", NEUTRAL)
         return 1
+
+
+def _means_no_harm(engine: Engine, target: Entity) -> bool:
+    """True for a creature that isn't after the player and has not been wronged by them."""
+    from game.creatures import temperament_of
+
+    if target.ai is None or target.ai_state == "hunting" or target.ai_config.get("wronged"):
+        return False
+    return not temperament_of(target).attacks_on_sight
 
 
 def _adjacent_interactable(engine: Engine, entity: Entity) -> Entity | None:
@@ -444,6 +475,18 @@ class ToggleDoorAction(Action):
             engine.message_log.add_message("The exterior door is controlled by a switch.", WARNING)
             return 0
         elif tile_id == closed_id:
+            from game.environment import CLING_DAMAGE, drags_out
+
+            if drags_out(engine.game_map, (tx, ty), (entity.x, entity.y)) and held_back(
+                engine,
+                entity,
+                self,
+                "OPEN A DOOR ONTO VACUUM?",
+                "Its pressure light is red, and there is a hole in the hull close by.",
+                "The air rushing out will drag you to it.",
+                f"Catching the edge costs {CLING_DAMAGE} HP. With no more than that left, you are gone.",
+            ):
+                return 0
             engine.game_map.tiles[tx, ty] = tile_types.door_open
             engine.game_map.invalidate_hazards()
             engine.message_log.add_message("You open the door.", NEUTRAL)

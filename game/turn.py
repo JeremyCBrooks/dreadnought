@@ -6,6 +6,7 @@ from functools import partial
 from typing import TYPE_CHECKING
 
 from game.environment import (
+    CLING_DAMAGE,
     apply_environment_tick,
     apply_environment_tick_entity,
     process_decompression_step,
@@ -85,8 +86,11 @@ def _process_decompression(engine: Engine) -> None:
     if pull_dirs:
         for entity in list(game_map.entities):
             if entity.decompression_moves > 0:
-                hurt = partial(hurt_player, engine, cause=_DECOMPRESSED) if entity is engine.player else None
-                process_decompression_step(game_map, entity, pull_dirs, hurt)
+                if entity is engine.player:
+                    hurt = partial(hurt_player, engine, cause=_DECOMPRESSED)
+                    process_decompression_step(game_map, entity, pull_dirs, hurt, partial(_catch_the_edge, engine))
+                else:
+                    process_decompression_step(game_map, entity, pull_dirs)
         if not any(e.decompression_moves > 0 for e in game_map.entities):
             game_map.pull_directions = None
 
@@ -99,6 +103,17 @@ def _process_decompression(engine: Engine) -> None:
             engine.message_log.add_message(f"The {entity.name} is crushed by the decompression!", _GREY)
             drop_belongings(entity, game_map)
             game_map.entities.remove(entity)
+
+
+def _catch_the_edge(engine: Engine) -> bool:
+    """The player's last chance before being blown into space. False if they are too badly hurt to take it."""
+    if engine.player.fighter.hp <= CLING_DAMAGE:
+        return False
+    hurt_player(engine, CLING_DAMAGE, _DECOMPRESSED)
+    engine.message_log.add_message(
+        f"The rush of air drags you to the breach. You catch the edge and hang on! (-{CLING_DAMAGE} HP)", _RED
+    )
+    return True
 
 
 def _is_space(engine: Engine, x: int, y: int) -> bool:

@@ -172,6 +172,9 @@ hull_breach = new_tile(
     light=(ord("X"), (255, 80, 60), (40, 5, 5)),
 )
 
+# Colour of a door's light when it is holding the air in (see GameMap.airtight_doors).
+PRESSURE_LIGHT = (255, 60, 60)
+
 door_closed = new_tile(
     walkable=False,
     transparent=False,

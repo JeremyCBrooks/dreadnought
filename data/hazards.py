@@ -29,6 +29,12 @@ HAZARD_EPITAPHS: dict[str, str] = {
     "structural": "Crushed by the collapse of {source}",
 }
 
+# What a condition a place is known for means for whoever goes there.
+CONDITION_NOTES: dict[str, str] = {
+    "vacuum": "no air in places; bring a suit with oxygen",
+    "low_gravity": "every step takes two turns",
+}
+
 HAZARD_BY_TYPE: dict[str, HazardDef] = {h.type: h for h in HAZARDS}
 
 assert len(HAZARD_BY_TYPE) == len(HAZARDS), "Duplicate hazard type detected"

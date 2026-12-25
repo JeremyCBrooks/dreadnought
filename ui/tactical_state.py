@@ -180,6 +180,7 @@ class TacticalState(State):
                 seed=seed,
                 loc_type=loc_type,
                 has_nav_unit=getattr(self.location, "has_nav_unit", False),
+                breached="vacuum" in engine.environment,
                 depth=self.depth,
                 community=community_name,
             )
@@ -225,7 +226,7 @@ class TacticalState(State):
         engine.game_map = game_map
         engine.player = player
 
-        # Sync environment with map: hull breaches/airlocks imply vacuum
+        # An airlock can let the air out of a place that has plenty.
         if game_map.hull_breaches or game_map.airlocks:
             engine.environment.setdefault("vacuum", 1)
 
@@ -570,13 +571,20 @@ class TacticalState(State):
             action = self._get_action(key)
             if action is None:
                 return False
-            old_x, old_y = engine.player.x, engine.player.y
-            consumed = action.perform(engine, engine.player)
-            moved = (engine.player.x, engine.player.y) != (old_x, old_y)
+            self.act(engine, action)
+            return True
 
         self._resolve_player_action(engine, consumed, moved=moved)
         self._open_requested_screen(engine)
         return True
+
+    def act(self, engine: Engine, action: Any) -> None:
+        """Have the player perform *action*, with everything that follows from it."""
+        old_x, old_y = engine.player.x, engine.player.y
+        consumed = action.perform(engine, engine.player)
+        moved = (engine.player.x, engine.player.y) != (old_x, old_y)
+        self._resolve_player_action(engine, consumed, moved=moved)
+        self._open_requested_screen(engine)
 
     @staticmethod
     def _open_requested_screen(engine: Engine) -> None:
@@ -830,6 +838,7 @@ class TacticalState(State):
                 return True
             consumed = self._perform_interact(engine, dx, dy, kind)
             self._resolve_player_action(engine, consumed)
+            self._open_requested_screen(engine)
             return True
 
         self._interact_pending = False

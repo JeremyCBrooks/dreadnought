@@ -107,7 +107,7 @@ class GameMap:
                 return e
         return None
 
-    def _vacuum_sources(self) -> list[tuple[int, int]]:
+    def vacuum_sources(self) -> list[tuple[int, int]]:
         """Where air is escaping: hull breaches and open exterior airlock doors."""
         ext_open = self.tiles["tile_id"] == int(tile_types.airlock_ext_open["tile_id"])
         return [*self.hull_breaches, *((int(x), int(y)) for x, y in np.argwhere(ext_open))]
@@ -121,7 +121,17 @@ class GameMap:
         from world.grid import flood_fill_walkable
 
         space = self.tiles["tile_id"] == int(tile_types.space["tile_id"])
-        return space | flood_fill_walkable(self, self._vacuum_sources())
+        return space | flood_fill_walkable(self, self.vacuum_sources())
+
+    def airtight_doors(self) -> np.ndarray:
+        """Closed doors with air on one side and none on the other."""
+        from world.grid import neighbour_any
+
+        vacuum = self.hazard_overlays.get("vacuum")
+        if vacuum is None:
+            return self._empty_bool_grid()
+        closed = self.tiles["tile_id"] == int(tile_types.door_closed["tile_id"])
+        return closed & neighbour_any(vacuum) & neighbour_any(self.tiles["walkable"] & ~vacuum)
 
     def recalculate_hazards(self) -> None:
         """Recompute per-tile hazard overlays if dirty."""
@@ -132,7 +142,7 @@ class GameMap:
         # Snapshot old vacuum overlay for decompression detection
         old_vacuum = self.hazard_overlays.get("vacuum")
 
-        vacuum_sources = self._vacuum_sources()
+        vacuum_sources = self.vacuum_sources()
         if vacuum_sources:
             from world.grid import flood_fill_walkable
 
@@ -327,6 +337,9 @@ class GameMap:
             (f"{name} - {flavor}", (170, 170, 190)),
         ]
 
+        if self.airtight_doors()[x, y]:
+            lines.append(("Its pressure light is red: vacuum on one side.", tile_types.PRESSURE_LIGHT))
+
         for entity in self._get_entities_at(x, y):
             if not self.visible[entity.x, entity.y] and visible_only:
                 continue
@@ -470,6 +483,9 @@ class GameMap:
             tint = (light_slice * strength * 255).astype(np.int16)
             fg[lit_mask] = np.clip(fg[lit_mask].astype(np.int16) + tint[lit_mask], 0, 255).astype(np.uint8)
             bg[lit_mask] = np.clip(bg[lit_mask].astype(np.int16) + (tint[lit_mask] // 3), 0, 255).astype(np.uint8)
+
+        # The light on a door that is holding the air in shows even in the dark.
+        console.rgb["fg"][cs][vis_slice & self.airtight_doors()[ms]] = tile_types.PRESSURE_LIGHT
 
         # Two-pass: non-blocking (items) first, then blocking entities on top
         def _draw_entity(entity):

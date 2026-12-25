@@ -209,17 +209,8 @@ class CreatureAI:
         Opening one would vent the room, and whoever lives there with it. A
         creature that is hunting or fleeing doesn't stop to think of that.
         """
-        from game.helpers import get_door_tile_ids
-        from world.grid import neighbour_any
-
         cost = self._build_cost(owner, engine)
-        vacuum = engine.game_map.hazard_overlays.get("vacuum")
-        if vacuum is None:
-            return cost
-        tiles = engine.game_map.tiles
-        closed_id, _ = get_door_tile_ids()
-        airtight = (tiles["tile_id"] == closed_id) & neighbour_any(vacuum) & neighbour_any(tiles["walkable"] & ~vacuum)
-        cost[airtight] = 0
+        cost[engine.game_map.airtight_doors()] = 0
         return cost
 
     # ---- fleeing movement ----

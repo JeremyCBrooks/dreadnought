@@ -163,7 +163,9 @@ def test_bump_into_space_from_airlock_starts_drift():
     p = Entity(x=8, y=5, name="Player", fighter=Fighter(10, 10, 0, 1))
     gm.entities.append(p)
     eng = MockEngine(gm, p)
-    result = BumpAction(1, 0).perform(eng, p)
+    step = BumpAction(1, 0)
+    step.confirmed = True
+    result = step.perform(eng, p)
     assert result == 1
     assert p.x == 9
     assert p.y == 5
@@ -179,7 +181,9 @@ def test_bump_from_airlock_floor_into_space_starts_drift():
     p = Entity(x=7, y=5, name="Player", fighter=Fighter(10, 10, 0, 1))
     gm.entities.append(p)
     eng = MockEngine(gm, p)
-    result = BumpAction(1, 0).perform(eng, p)
+    step = BumpAction(1, 0)
+    step.confirmed = True
+    result = step.perform(eng, p)
     assert result == 1
     assert p.x == 8
     assert p.drifting is True

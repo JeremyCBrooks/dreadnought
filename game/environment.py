@@ -45,6 +45,23 @@ def has_low_gravity(engine: Engine) -> bool:
 
 DECOMPRESSION_RANGE = 10
 DECOMPRESSION_TILES_PER_STEP = 3
+# HP the player gives up to catch the edge of a breach instead of being blown out of it.
+CLING_DAMAGE = 4
+# Most HP being slammed into something costs.
+MAX_SLAM_DAMAGE = 3
+
+
+def drags_out(game_map: GameMap, door: tuple[int, int], standing: tuple[int, int]) -> bool:
+    """True if opening the closed *door* would drag whoever is at *standing* all the way out of a breach."""
+    game_map.recalculate_hazards()
+    vacuum = game_map.hazard_overlays.get("vacuum")
+    if vacuum is None or vacuum[standing]:
+        return False  # no air on this side to rush out
+    clear = walkable(game_map)
+    distance, _ = bfs(
+        game_map.vacuum_sources(), lambda x, y: (x, y) == door or clear(x, y), max_distance=DECOMPRESSION_RANGE - 1
+    )
+    return standing in distance
 
 
 def _bfs_toward_breach(
@@ -178,21 +195,25 @@ def process_decompression_step(
     entity: Entity,
     pull_directions: dict[tuple[int, int], tuple[int, int]],
     hurt: Callable[[int], None] | None = None,
+    hold_on: Callable[[], bool] | None = None,
 ) -> None:
     """Move *entity* up to DECOMPRESSION_TILES_PER_STEP tiles toward breach.
 
-    Being slammed into something costs 1 HP per move it had left, taken with
-    *hurt* if given (the player's losses are accounted for: see game.epitaph).
+    Being slammed into something costs 1 HP per move it had left, up to
+    ``MAX_SLAM_DAMAGE``, taken with *hurt* if given (the player's losses are
+    accounted for: see game.epitaph). At the brink of space *hold_on* is its
+    chance to stay put.
     """
     from world import tile_types
 
     space_tid = int(tile_types.space["tile_id"])
 
     def slam() -> None:
+        damage = min(entity.decompression_moves, MAX_SLAM_DAMAGE)
         if hurt is not None:
-            hurt(entity.decompression_moves)
+            hurt(damage)
         elif entity.fighter:
-            apply_hp_damage(entity.fighter, entity.decompression_moves)
+            apply_hp_damage(entity.fighter, damage)
         entity.decompression_moves = 0
 
     for _ in range(DECOMPRESSION_TILES_PER_STEP):
@@ -224,6 +245,9 @@ def process_decompression_step(
 
         # Allow decompression to blow entity into space
         if game_map.tiles["tile_id"][nx, ny] == space_tid:
+            if hold_on is not None and hold_on():
+                entity.decompression_moves = 0
+                break
             entity.x = nx
             entity.y = ny
             entity.drifting = True

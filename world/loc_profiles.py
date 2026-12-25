@@ -32,6 +32,11 @@ class LocationProfile:
     rock_breaches: bool = False  # perimeter breaches cut through rock to space
     themed_dressing: bool = False  # rooms already carry themed furnishings
 
+    @property
+    def vacuum_chance(self) -> float:
+        """How likely such a place is to be open to space somewhere."""
+        return 1.0 if self.rock_breaches else self.hull_breach_chance
+
 
 PROFILES: dict[str, LocationProfile] = {
     "derelict": LocationProfile(

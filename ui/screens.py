@@ -15,9 +15,16 @@ def _trade(trader: Any) -> State:
     return TradeState(trader)
 
 
+def _caution(caution: Any) -> State:
+    from ui.caution_state import CautionState
+
+    return CautionState(caution)
+
+
 # Screen name -> how to open it for the thing it is about.
 SCREENS: dict[str, Callable[[Any], State]] = {
     "trade": _trade,
+    "caution": _caution,
 }
 
 

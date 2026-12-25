@@ -452,7 +452,9 @@ class TestBumpFromBreach:
 
         from game.actions import BumpAction
 
-        result = BumpAction(1, 0).perform(engine, player)
+        step = BumpAction(1, 0)
+        step.confirmed = True
+        result = step.perform(engine, player)
         assert result == 1
         assert player.x == 2
         assert player.y == 1

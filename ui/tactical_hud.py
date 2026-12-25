@@ -77,8 +77,8 @@ def render_stats(console: Any, engine: Engine, layout: SimpleNamespace, view: Hu
         console.print(x=x, y=row, string="SUIT:", fg=(180, 180, 200))
         row += 1
         for hazard_type in engine.environment:
-            max_turns = engine.suit.resistances.get(hazard_type, 0)
-            current = engine.suit.current_pools.get(hazard_type, 0)
+            max_turns = engine.suit.resistances.get(hazard_type, 0) * engine.suit.DRAIN_INTERVAL
+            current = engine.suit.turns_left(hazard_type)
             if hazard_type == "vacuum":
                 label = "O2 "
             elif hazard_type == "low_gravity":
@@ -97,7 +97,7 @@ def render_stats(console: Any, engine: Engine, layout: SimpleNamespace, view: Hu
                 filled = max(0, int(bar_w * ratio))
                 bar = "█" * filled + "░" * (bar_w - filled)
                 console.print(x=x, y=row, string=f"{label}: {bar}", fg=bar_color)
-                console.print(x=x + 4 + bar_w + 1, y=row, string=f"{current}/{max_turns}", fg=GRAY)
+                console.print(x=x + 4 + bar_w + 1, y=row, string=f"{current} turns", fg=GRAY)
             else:
                 console.print(x=x, y=row, string=f"{label}: --", fg=DARK_GRAY)
             row += 1

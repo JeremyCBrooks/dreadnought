@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from data.names import LOCATION_TYPES, LOCATION_WORDS, SYSTEM_WORDS
 from data.star_types import pick_star_type
+from world.loc_profiles import get_profile
 
 if TYPE_CHECKING:
     from game.entity import Entity
@@ -164,7 +165,7 @@ class Galaxy:
             lt = rng.choice(self._loc_types)
             type_words = self._loc_words[lt]
             loc_name = _unique_location_name(rng, type_words, self._used_names)
-            env = {"vacuum": 1} if lt in ("derelict", "asteroid") else {}
+            env = {"vacuum": 1} if rng.random() < get_profile(lt).vacuum_chance else {}
             if lt in ("asteroid", "derelict") and rng.random() < 0.7:
                 env["low_gravity"] = 1
             locations.append(Location(loc_name, lt, environment=env or None, system_name=name))
