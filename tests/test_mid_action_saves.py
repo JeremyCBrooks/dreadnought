@@ -35,6 +35,8 @@ from web.save_load import dict_to_engine, engine_to_dict
 from world import tile_types
 from world.galaxy import Location
 
+pytestmark = pytest.mark.usefixtures("pirates_never_miss")
+
 _BREACH_ID = int(tile_types.hull_breach["tile_id"])
 
 

@@ -78,7 +78,7 @@ def generate_dungeon(
     game_map.debug_visible_all = VISIBLE_ALL
     gen_fn = _GENERATORS.get(profile.generator)
     if gen_fn:
-        rooms = gen_fn(game_map, rng, profile, wall_tile, floor_tile, has_nav_unit=has_nav_unit)
+        rooms = gen_fn(game_map, rng, profile, wall_tile, floor_tile, has_nav_unit=has_nav_unit, depth=depth)
     else:
         rooms = _generate_fallback(
             game_map,
@@ -101,8 +101,11 @@ def generate_dungeon(
             game_map.tiles[exit_pos[0], exit_pos[1]] = tile_types.exit_tile
 
     if not player_ship:
-        for room in rooms[1:]:
-            _spawn_items(room, game_map, rng, max_items, exit_pos=exit_pos)
+        stocked = rooms[1:]
+        if profile.stocked_rooms is not None:
+            stocked = rng.sample(stocked, min(profile.stocked_rooms, len(stocked)))
+        for room in stocked:
+            _spawn_items(room, game_map, rng, max_items, exit_pos=exit_pos, depth=depth)
 
     # 1–3 interactables in random rooms. Ship rooms already have themed
     # dressing, so ships only get these when the profile has a wall
@@ -120,6 +123,7 @@ def generate_dungeon(
                 hazard_chance=0.2,
                 wall_interactable_name=profile.wall_interactable,
                 exit_pos=exit_pos,
+                depth=depth,
             )
 
     # Place airlocks before hull conversion (need wall tiles to identify hull)

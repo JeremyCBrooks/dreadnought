@@ -6,6 +6,8 @@ import copy
 import zlib
 from typing import TYPE_CHECKING, Any
 
+from game.entity import BARE_HANDS
+
 if TYPE_CHECKING:
     from game.entity import Entity
     from world.game_map import GameMap
@@ -264,10 +266,15 @@ def drop_belongings(entity: Entity, game_map: GameMap) -> None:
 
 
 def recalc_melee_power_ai(entity: Entity) -> None:
-    """Recalculate melee power for AI entities from inventory (no Loadout needed)."""
+    """Recalculate melee power for AI entities from inventory (no Loadout needed).
+
+    The best weapon counts as it would for the player; a creature whose own
+    claws do better uses those.
+    """
     if not entity.fighter:
         return
     best_value = 0
+    base = entity.fighter.base_power
     for e in entity.inventory:
         if (
             e.item
@@ -276,7 +283,7 @@ def recalc_melee_power_ai(entity: Entity) -> None:
             and not e.item.get("damaged")
         ):
             best_value = max(best_value, e.item.get("value", 0))
-    entity.fighter.power = entity.fighter.base_power + best_value
+    entity.fighter.power = max(base, BARE_HANDS + best_value)
 
 
 def is_diagonal_blocked(game_map: GameMap, x: int, y: int, dx: int, dy: int) -> bool:

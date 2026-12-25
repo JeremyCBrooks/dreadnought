@@ -64,7 +64,7 @@ class Suit:
 # Predefined suits
 EVA_SUIT = Suit(
     name="EVA Suit",
-    resistances={"vacuum": 50, "cold": 10},
+    resistances={"vacuum": 75, "cold": 10},
     defense_bonus=0,
 )
 
@@ -73,3 +73,19 @@ HAZARD_SUIT = Suit(
     resistances={"radiation": 40, "heat": 30},
     defense_bonus=1,
 )
+
+# Plate where an EVA suit has tanks: hard to hurt, but not for long outside.
+ARMOURED_SUIT = Suit(
+    name="Armoured Suit",
+    resistances={"vacuum": 35},
+    defense_bonus=2,
+)
+
+# On every ship's rack. Any other has to be found (an item of the same name) and brought home.
+STANDARD_SUITS: tuple[Suit, ...] = (EVA_SUIT, HAZARD_SUIT)
+SUITS: dict[str, Suit] = {suit.name: suit for suit in (*STANDARD_SUITS, ARMOURED_SUIT)}
+
+
+def suit_by_name(name: str) -> Suit:
+    """A suit fresh off the rack. Raises KeyError if there is none called *name*."""
+    return SUITS[name].copy()

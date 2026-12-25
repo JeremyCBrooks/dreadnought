@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING
 
 from data.colors import HP_GREEN, INTERACT_EMPTY, PROMPT, SCAN_MSG
 from game.helpers import chebyshev, has_clear_shot
+from game.salvage import is_salvage
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -146,7 +147,13 @@ def use_consumable(engine: Engine, player: Entity, item: Entity) -> bool:
     Returns True if it took effect, False if use failed (nothing to repair, no suit, etc).
     """
     effect, spend = _EFFECTS.get(item.item.get("type"), (None, None)) if item.item else (None, None)
-    if effect is None or not effect(engine, player, item):
+    if effect is None:
+        if is_salvage(item):
+            engine.message_log.add_message(
+                f"The {item.name} is no use here. Take it back to your ship.", INTERACT_EMPTY
+            )
+        return False
+    if not effect(engine, player, item):
         return False
     spend(player, item)
     return True

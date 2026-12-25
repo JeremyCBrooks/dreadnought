@@ -62,7 +62,7 @@ def test_full_interdiction_round_trip():
             self._real = random.Random(0)
 
         def random(self):
-            return 0.0  # < INTERDICTION_CHANCE
+            return 0.0  # under any chance
 
         def randint(self, a, b):
             return self._real.randint(a, b)

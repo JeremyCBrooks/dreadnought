@@ -21,7 +21,7 @@ def test_refill_pools():
 def test_eva_suit():
     assert EVA_SUIT.name == "EVA Suit"
     assert "vacuum" in EVA_SUIT.resistances
-    assert EVA_SUIT.resistances["vacuum"] == 50
+    assert EVA_SUIT.resistances["vacuum"] == 75
     assert EVA_SUIT.defense_bonus == 0
 
 
@@ -134,7 +134,7 @@ class TestSingletonSafety:
         copy = EVA_SUIT.copy()
         for _ in range(Suit.DRAIN_INTERVAL):
             copy.drain_pool("vacuum")
-        assert EVA_SUIT.current_pools["vacuum"] == 50
+        assert EVA_SUIT.current_pools["vacuum"] == 75
 
     def test_hazard_suit_not_mutated_after_drain(self):
         copy = HAZARD_SUIT.copy()

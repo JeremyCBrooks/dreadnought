@@ -47,6 +47,7 @@ def _make_galaxy(num_locations=3, connections=None):
         arrive_at=lambda name, **_: None,
         _unexplored_frontier=frontier,
         travel_cost=lambda dest: 2 if dest in frontier else 1,
+        is_explored=lambda name: True,
         dreadnought_system=None,
     )
     return galaxy
@@ -231,6 +232,7 @@ class TestStrategicFuel:
             arrive_at=lambda name, **_: None,
             _unexplored_frontier=frontier,
             travel_cost=lambda dest: 2 if dest in frontier else 1,
+            is_explored=lambda name: True,
             dreadnought_system=None,
         )
         return galaxy

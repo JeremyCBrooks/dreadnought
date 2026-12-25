@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 2
+SAVE_VERSION = 3
 
 
 class OutdatedSaveError(Exception):
@@ -153,6 +153,7 @@ def _ship_to_dict(ship, floor_items: list | None = None, companions: list | None
         "max_hull": ship.max_hull,
         "scanner_quality": ship.scanner_quality,
         "nav_units": ship.nav_units,
+        "suits": list(ship.suits),
         "cargo": [_entity_to_dict(e) for e in [*ship.cargo, *(floor_items or [])]],
         # The interior is regenerated from the galaxy seed on load; this is
         # what keeps searched lockers from refilling.
@@ -181,6 +182,7 @@ def _ship_from_dict(d: dict | None):
     ship.cargo = [_entity_from_dict(e) for e in d["cargo"]]
     ship.stowaways = list(d["stowaways"])
     ship.crew = list(d["crew"])
+    ship.suits = list(d["suits"])
     return ship
 
 

@@ -37,6 +37,8 @@ class Ship:
         # Species hiding in the hold, and species aboard as crew (see game.shipboard).
         self.stowaways: list[str] = []
         self.crew: list[str] = []
+        # Names of suits found out there and brought home (see game.suit).
+        self.suits: list[str] = []
         self.scanner_quality = scanner_quality
         self.nav_units: int = 0
         self.hull = hull

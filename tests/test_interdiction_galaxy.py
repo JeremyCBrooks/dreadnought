@@ -115,7 +115,7 @@ def test_arrive_at_docks_a_pirate_craft_when_roll_succeeds():
 
 
 def test_arrive_at_does_not_interdict_when_roll_fails(monkeypatch):
-    monkeypatch.setattr("game.interdiction.INTERDICTION_CHANCE", 0.1)
+    monkeypatch.setattr("game.interdiction.boarding_chance", lambda depth: 0.1)
     g = Galaxy(seed=1)
     name = next(iter(g.systems[g.home_system].connections))
     ship = _boardable_ship(g, cargo_count=2)

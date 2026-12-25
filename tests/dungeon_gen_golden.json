@@ -1,11 +1,11 @@
 {
   "derelict-1": {
-    "structure": "bf49d080f8dfcb05",
-    "tiles": "2af25b7048142d18",
+    "structure": "dcdd16a29eae5018",
+    "tiles": "a96c6394370a2e59",
     "rooms": "2beca689cfe8e0f3",
-    "map": "449b69203d431458",
-    "lights": "4939330293438fd1",
-    "entities": "35eed0251952a204"
+    "map": "72b99dd501d34efe",
+    "lights": "8c0f3de27fdf1569",
+    "entities": "29f0910653dae41a"
   },
   "derelict-2": {
     "structure": "7dac600b4f791472",
@@ -13,31 +13,31 @@
     "rooms": "48e42fff0b5163b2",
     "map": "9a0605611681a6a7",
     "lights": "17dfbb5762ff14fa",
-    "entities": "3c39e9987860c7cd"
+    "entities": "f47ecef88b47e84a"
   },
   "derelict-3": {
-    "structure": "464e13e8e38f1611",
-    "tiles": "c01c8241eba1476e",
+    "structure": "7752337bcf6b22fe",
+    "tiles": "b81bb00e38a86b6f",
     "rooms": "6183e8d338619c38",
-    "map": "37d7eeaecd59a186",
-    "lights": "a49c8e354c3b20b3",
-    "entities": "63c5809144e97ef1"
+    "map": "5bcaef4ac07267c2",
+    "lights": "ef910fc6bfc18ae2",
+    "entities": "6eca893c7f448fd7"
   },
   "derelict-4": {
-    "structure": "cbbc9ebdbd443bf6",
-    "tiles": "a7aaef3b2839b18d",
+    "structure": "62669f22b41ff15e",
+    "tiles": "5f8df0e8b4d4af0a",
     "rooms": "b5e763c8869c11d3",
-    "map": "1a2dd81df2b51fbe",
-    "lights": "ed95c4692c418ce9",
-    "entities": "bb6a01900c38d3dc"
+    "map": "6e2c1bc9150d741a",
+    "lights": "53349752b7b5fb2f",
+    "entities": "4e408a40e3958463"
   },
   "derelict-5": {
-    "structure": "56f01a0947605cd9",
-    "tiles": "2f161ac0f85ee9eb",
+    "structure": "911aaa7d36ea8ccf",
+    "tiles": "9146237c29bb2a8c",
     "rooms": "c670d3e963fbe579",
-    "map": "14d6e6452ff69b7a",
-    "lights": "52bdc8a291368c2f",
-    "entities": "f3e79fec09513fbc"
+    "map": "5d11b480277d0e17",
+    "lights": "615bf4be2354597d",
+    "entities": "dc93985bd53edb4c"
   },
   "asteroid-1": {
     "structure": "644da909437ad00e",
@@ -45,7 +45,7 @@
     "rooms": "5506a3945dd1a7aa",
     "map": "0d0abd0b4f151862",
     "lights": "0582b69ac81cd427",
-    "entities": "ebed039bc9ec743c"
+    "entities": "0e89b380fb94d4bd"
   },
   "asteroid-2": {
     "structure": "23959a7f8a792fb5",
@@ -53,23 +53,23 @@
     "rooms": "a6f738435543183a",
     "map": "0d0abd0b4f151862",
     "lights": "55a23271afd0bd77",
-    "entities": "a4807c375a7d0cb1"
+    "entities": "6afe617fa12e42ba"
   },
   "asteroid-3": {
-    "structure": "149cbe0e183b2ef5",
-    "tiles": "67e35f2ae7aceb16",
+    "structure": "d40139ce08d10adb",
+    "tiles": "8a059674b264050e",
     "rooms": "4fd8723e40350f5c",
-    "map": "df8372e43065cb66",
+    "map": "6b0ee853a3e6693f",
     "lights": "b2b97c18faa7267d",
-    "entities": "6061eb668302ff19"
+    "entities": "cb3f4f2d47a41177"
   },
   "asteroid-4": {
-    "structure": "ba92ff00e895be05",
-    "tiles": "0764c567c72f874d",
+    "structure": "1289f58db948d5a3",
+    "tiles": "4a5cf9a69f37724d",
     "rooms": "f3c2d7be59a9982a",
-    "map": "bcb752d411bd5e0b",
+    "map": "a6900964d093fcc4",
     "lights": "4a84a229c4b5a419",
-    "entities": "fa632d66f0089bc8"
+    "entities": "ac374ccb1e08db33"
   },
   "asteroid-5": {
     "structure": "dc56f3e7c5f37f37",
@@ -77,47 +77,47 @@
     "rooms": "39e95eca57da4f32",
     "map": "2df7b977f3e0af93",
     "lights": "952b10d74237862f",
-    "entities": "1fd754a2af9449fe"
+    "entities": "b83b5b2701fe5395"
   },
   "starbase-1": {
-    "structure": "0d24f095b1b9115c",
-    "tiles": "22cbcee95e37afaa",
+    "structure": "5202df2ae0ca361f",
+    "tiles": "d0a0dbb896db6ade",
     "rooms": "41722b84b14e5a64",
-    "map": "a7869631b7acbde5",
+    "map": "ac29a2c364459390",
     "lights": "b9dcd2c21e260e37",
-    "entities": "6bb8648cfa561319"
+    "entities": "9b2daf326075aa75"
   },
   "starbase-2": {
-    "structure": "2386b31e293cb54e",
-    "tiles": "c6ca63885ad92027",
+    "structure": "0b869664ecdbba72",
+    "tiles": "207e626f35602f3d",
     "rooms": "e5e315e680faa4d7",
-    "map": "36563d0ed868ab80",
+    "map": "ca5495e9d32af6a5",
     "lights": "da928ad3cdfb1862",
-    "entities": "9908309e46ec6768"
+    "entities": "c75c7fdbaab781a1"
   },
   "starbase-3": {
-    "structure": "22da501794b8ac5c",
-    "tiles": "df10085594a1c91d",
+    "structure": "7bb498a3f43c94eb",
+    "tiles": "d6acd2c9814881da",
     "rooms": "3cba54f136ca0e8f",
-    "map": "dfd6f617e7caf6d1",
+    "map": "135bbe4fd94013c5",
     "lights": "a95eece11b978670",
-    "entities": "c42593128874519f"
+    "entities": "a573f0f08abcd7e2"
   },
   "starbase-4": {
-    "structure": "a2ff84a0ceae4ea7",
-    "tiles": "d4cc1ce2e4d7b05e",
+    "structure": "7f3f46342fbffe48",
+    "tiles": "67bf35e47eaf9abd",
     "rooms": "ce8f57255d46bc40",
-    "map": "991a0ba46f876704",
+    "map": "0ab3a13003198a5b",
     "lights": "5d68620375dfa197",
-    "entities": "efe6fc729a413abc"
+    "entities": "800b589d59c9a094"
   },
   "starbase-5": {
-    "structure": "b1085e013aa48112",
-    "tiles": "b7806ed12747f2b9",
+    "structure": "34149e79ac93c177",
+    "tiles": "82d3425f3a06a10b",
     "rooms": "1671216bf9adb7af",
-    "map": "26b780c376fb8333",
+    "map": "b314c988c1004799",
     "lights": "4132ba7c1951568d",
-    "entities": "af507a34d04ab7d0"
+    "entities": "e222fa82c20f73c7"
   },
   "colony-1": {
     "structure": "2e6f7528d4e748ae",
@@ -125,7 +125,7 @@
     "rooms": "21a99e03905e8897",
     "map": "9118462f81d7c2d3",
     "lights": "172c71a189b38a9c",
-    "entities": "053152b14158de79"
+    "entities": "017e01b1a20392db"
   },
   "colony-2": {
     "structure": "131e8e4bce35dfaf",
@@ -133,7 +133,7 @@
     "rooms": "63387107cbc4c9f7",
     "map": "d639d7ae4cf609e9",
     "lights": "6f78a1df6afd8bc7",
-    "entities": "1fcdc77d6d108a13"
+    "entities": "8af5f5308da951a6"
   },
   "colony-3": {
     "structure": "054bfcf5dc2c5deb",
@@ -141,7 +141,7 @@
     "rooms": "9400ae38a31e4ae4",
     "map": "9118462f81d7c2d3",
     "lights": "76351b45cfaea7cd",
-    "entities": "358ba81df4f4361a"
+    "entities": "cff86f4327ae5d8e"
   },
   "colony-4": {
     "structure": "68cf87e6c53ccff0",
@@ -149,7 +149,7 @@
     "rooms": "e617868598059da5",
     "map": "9118462f81d7c2d3",
     "lights": "84c6243fca26e940",
-    "entities": "f712f1fc1fd56727"
+    "entities": "5483edf330c87012"
   },
   "colony-5": {
     "structure": "37c7c75bc6affbdf",
@@ -157,15 +157,15 @@
     "rooms": "df4923edf0d3c330",
     "map": "da4a4e207e00cd8a",
     "lights": "1e0d2a985c88d597",
-    "entities": "8df758329ad68f87"
+    "entities": "cbbf4237a4f37145"
   },
   "player_ship-1": {
-    "structure": "b1de9e1e94355ed9",
-    "tiles": "35f570764e57aa8d",
+    "structure": "d110ae29238c2fb8",
+    "tiles": "8ea4edb2907fb9a5",
     "rooms": "2beca689cfe8e0f3",
-    "map": "3c3fafcd93600d60",
-    "lights": "4939330293438fd1",
-    "entities": "37879be8caca5d4c"
+    "map": "453a8d64d43a2a24",
+    "lights": "8c0f3de27fdf1569",
+    "entities": "0c4a175c72ab6753"
   },
   "player_ship-2": {
     "structure": "b8224d5e6900c911",
@@ -173,63 +173,63 @@
     "rooms": "48e42fff0b5163b2",
     "map": "346ce8e5afd31b14",
     "lights": "17dfbb5762ff14fa",
-    "entities": "77e8a02628e785b4"
+    "entities": "7f860e3aeb8a028a"
   },
   "player_ship-3": {
-    "structure": "2dcddcb78f2f6f2f",
-    "tiles": "d1b850d3d776dfe5",
+    "structure": "c7e30f8df7c1261c",
+    "tiles": "4c608617c0e7dba6",
     "rooms": "6183e8d338619c38",
-    "map": "e1beb125ff3c61a0",
-    "lights": "a49c8e354c3b20b3",
-    "entities": "941bd25e67f5b753"
+    "map": "6ac187c86734a8df",
+    "lights": "ef910fc6bfc18ae2",
+    "entities": "8b28f7d9e1b6ce95"
   },
   "player_ship-4": {
-    "structure": "cb3e1da264e83276",
-    "tiles": "9a0ed1147cc138fc",
+    "structure": "b1019094bd7f51da",
+    "tiles": "1e24846b0cdc2881",
     "rooms": "b5e763c8869c11d3",
-    "map": "56957ef6ebc30ef2",
-    "lights": "ed95c4692c418ce9",
-    "entities": "4c36e0fe44685eec"
+    "map": "afe923f27faad923",
+    "lights": "53349752b7b5fb2f",
+    "entities": "801542e9e072827c"
   },
   "player_ship-5": {
     "structure": "bf07fbbcc3ac17af",
     "tiles": "5f291127bbb6cf0b",
     "rooms": "c670d3e963fbe579",
     "map": "ebd5266a38e8f4ca",
-    "lights": "52bdc8a291368c2f",
-    "entities": "cf46796160bb6929"
+    "lights": "615bf4be2354597d",
+    "entities": "d3b3d15caef4e0d5"
   },
   "derelict-nav_unit": {
-    "structure": "dbc3ab0f9e30cac9",
-    "tiles": "517fc576bae2ec2f",
+    "structure": "815c7d666d71ecfa",
+    "tiles": "0f7e04f36c671911",
     "rooms": "db3cc3d5417c8d60",
-    "map": "28f085fa2c9605bf",
-    "lights": "27a9bfa03d3e6085",
-    "entities": "a0292561d7a55504"
+    "map": "fc666784b59a25f5",
+    "lights": "329378f4208800be",
+    "entities": "48f28e30d50e865c"
   },
   "derelict-enemy_cap_2": {
-    "structure": "0645bc28641c764d",
-    "tiles": "5b343e39ee0652e1",
+    "structure": "c6ab45f6ee35ccd4",
+    "tiles": "1f1f1b52dfa4f604",
     "rooms": "a9cb5db14b0613c3",
-    "map": "7e3ab46fc7a07924",
-    "lights": "5edba71a4f568e06",
-    "entities": "c566ab422d11015f"
+    "map": "950d2ed75f85f14b",
+    "lights": "0cd441a16e364bf7",
+    "entities": "aaf8f3fc2d838794"
   },
   "starbase-no_enemies": {
-    "structure": "98647f19ee30ed77",
-    "tiles": "13ca194b9005434c",
+    "structure": "dbf6b3cdada4fa47",
+    "tiles": "9f51d4e14b54519c",
     "rooms": "e5b15ca4714e2572",
-    "map": "ebaedd9e713fa948",
+    "map": "cf8c914e58a87363",
     "lights": "f6b46d224cc2c40e",
-    "entities": "96ec34d5620937ce"
+    "entities": "d8a7aa4397366a9d"
   },
   "asteroid-three_items": {
-    "structure": "66595748a213a24a",
-    "tiles": "1f46f166e95cebd5",
+    "structure": "9487bea9313a161c",
+    "tiles": "a97db6f7c955a4aa",
     "rooms": "c801285f89e11d04",
-    "map": "ff303e70bb29b578",
+    "map": "4df80e7914d21b45",
     "lights": "ac649da88a6ded16",
-    "entities": "480351da44a65139"
+    "entities": "c8f5b70e1d42157a"
   },
   "colony-three_items": {
     "structure": "ffabddca23fccfd6",
@@ -237,15 +237,15 @@
     "rooms": "936045b9cc507cea",
     "map": "9118462f81d7c2d3",
     "lights": "edba747b4eb9e0e8",
-    "entities": "7f7f64e8339a4e26"
+    "entities": "ab6328b576e55f17"
   },
   "derelict-small_map": {
-    "structure": "569d85249ce98807",
-    "tiles": "7687fd6728fbd584",
+    "structure": "2e822478c1ab99b6",
+    "tiles": "d81aff7d54f7f30c",
     "rooms": "878fe6f842f9ff6e",
-    "map": "8bd65a77abcb3ab1",
-    "lights": "2d4b7b34dd195282",
-    "entities": "13106ed565bf1989"
+    "map": "f5fd1250c5fb0ae8",
+    "lights": "fd52ddb69b3382c8",
+    "entities": "72652996c003d043"
   },
   "asteroid-small_map": {
     "structure": "6dedeaf6a4b45eef",
@@ -253,15 +253,15 @@
     "rooms": "33702049378c4a63",
     "map": "008b1a651329891c",
     "lights": "c018de4f9b7ff6f4",
-    "entities": "5c748705108a52ec"
+    "entities": "1e9a8e3170c22691"
   },
   "derelict-respawned": {
-    "structure": "464e13e8e38f1611",
-    "tiles": "c01c8241eba1476e",
+    "structure": "7752337bcf6b22fe",
+    "tiles": "b81bb00e38a86b6f",
     "rooms": "6183e8d338619c38",
-    "map": "37d7eeaecd59a186",
-    "lights": "a49c8e354c3b20b3",
-    "entities": "203c8ca2d61a91ec"
+    "map": "5bcaef4ac07267c2",
+    "lights": "ef910fc6bfc18ae2",
+    "entities": "739f23ec5f3d92d9"
   },
   "fallback": {
     "structure": "47d49843efee2a40",

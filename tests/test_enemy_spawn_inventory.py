@@ -3,7 +3,7 @@
 import random
 
 from data.enemies import EnemyDef, enemy_by_name
-from game.entity import Entity
+from game.entity import BARE_HANDS, Entity
 from game.factories import build_enemy
 from game.helpers import get_equipped_ranged_weapon
 
@@ -23,7 +23,7 @@ class TestSpawnIntegration:
             melee_items = [e for e in entity.inventory if e.item and e.item.get("weapon_class") == "melee"]
             if melee_items:
                 best_val = max(e.item["value"] for e in melee_items)
-                assert entity.fighter.power == pirate_def.power + best_val
+                assert entity.fighter.power == max(pirate_def.power, BARE_HANDS + best_val)
                 return
         raise AssertionError("Could not find a seed producing a melee weapon")
 

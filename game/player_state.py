@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
-from game.entity import Entity, Fighter
+from game.entity import BARE_HANDS, Entity, Fighter
 from game.loadout import Loadout, recalc_melee_power
 
 PLAYER_HP = 10
 PLAYER_DEFENSE = 0
-PLAYER_POWER = 1
+PLAYER_POWER = BARE_HANDS
+# HP recovered on the way between systems.
+REST_PER_JUMP = 2
 
 
 def new_player(x: int, y: int) -> Entity:
@@ -37,6 +39,15 @@ def snapshot_player(player: Entity) -> dict:
     }
 
 
+def rest(snapshot: dict | None) -> int:
+    """Let the player in *snapshot* recover for the length of a jump. Returns the HP regained."""
+    if snapshot is None:
+        return 0
+    healed = min(REST_PER_JUMP, snapshot["max_hp"] - snapshot["hp"])
+    snapshot["hp"] += healed
+    return healed
+
+
 def fresh_player_snapshot() -> dict:
     """Record of a player who has not been on a mission yet."""
     return {**snapshot_player(new_player(0, 0)), "loadout": Loadout()}
@@ -54,3 +65,16 @@ def apply_snapshot(player: Entity, snapshot: dict | None) -> None:
     player.inventory = snapshot.get("inventory", [])
     player.loadout = snapshot.get("loadout")
     recalc_melee_power(player)
+
+
+def starting_snapshot() -> dict:
+    """Record of a player about to begin a run: in good health, with the starting kit, weapon in hand."""
+    from data.items import STARTING_KIT, item_by_name
+    from game.factories import build_item_entity
+    from game.loadout import is_equippable
+
+    record = fresh_player_snapshot()
+    record["inventory"] = [build_item_entity(item_by_name(name)) for name in STARTING_KIT]
+    for item in filter(is_equippable, record["inventory"]):
+        record["loadout"].equip(item)
+    return record

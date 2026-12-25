@@ -7,7 +7,7 @@ import pytest
 from data.enemies import BOARDING, CHORES, COMMUNITIES, ENEMIES, TEMPERAMENTS, creatures_for, enemy_by_name
 from data.hazards import HAZARD_BY_TYPE
 from data.interactables import FLOOR_INTERACTABLES
-from data.items import ITEMS, NATURAL_WEAPONS, all_loot, natural_weapon_by_name
+from data.items import ITEMS, NATURAL_WEAPONS, SCANNERS, natural_weapon_by_name
 from data.names import WRECK_LOC_TYPE
 from world.loc_profiles import PROFILES
 
@@ -150,7 +150,7 @@ class TestCreaturesFor:
         )
 
     def test_boarding_crews_are_pirates_and_their_heavy(self):
-        crew = set(_ids(creatures_for(BOARDING, depth=0)))
+        crew = set(_ids(creatures_for(BOARDING, depth=5)))
         assert {"Pirate", "Xeno Pirate", "Vek Pirate", "Breacher"} <= crew
         assert all("Pirate" in name or name == "Breacher" for name in crew)
 
@@ -178,7 +178,7 @@ class TestNaturalWeapons:
     def test_are_never_found_as_loot(self):
         natural = {w.name for w in NATURAL_WEAPONS}
         assert not natural & {i.name for i in ITEMS}
-        assert not natural & {d["name"] for d in all_loot()}
+        assert not natural & {d.name for d in [*ITEMS, *SCANNERS]}
 
     def test_are_weapons(self):
         for weapon in NATURAL_WEAPONS:

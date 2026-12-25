@@ -25,6 +25,8 @@ class Fighter:
 
 
 PLAYER_MAX_INVENTORY = 10
+# Power of a blow with nothing in hand. A melee weapon adds its value to this, whoever swings it.
+BARE_HANDS = 1
 
 
 class Entity:

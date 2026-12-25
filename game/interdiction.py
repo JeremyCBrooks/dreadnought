@@ -14,16 +14,11 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
+from data.regions import region_at
+
 if TYPE_CHECKING:
     from game.entity import Entity
 
-
-# Probability of triggering on a non-home, non-empty-cargo system arrival.
-# Tunable; revisit during playtest.
-INTERDICTION_CHANCE: float = 1.0
-
-MIN_PIRATES = 1
-MAX_PIRATES = 4
 
 # Price of burning away from a hard-docked boarding craft under power.
 # Tunable; revisit during playtest.
@@ -131,6 +126,11 @@ class Interdiction:
         self.resolved = True
 
 
+def boarding_chance(depth: int) -> float:
+    """How likely pirates are to be waiting in a system *depth* jumps from home."""
+    return region_at(depth).boarding_chance
+
+
 def should_attempt_interdiction(system, ship, galaxy, rng) -> bool:
     """Return True if a fresh interdiction should be queued on *system*.
 
@@ -139,7 +139,7 @@ def should_attempt_interdiction(system, ship, galaxy, rng) -> bool:
       * the player ship's cargo is empty (no incentive for pirates),
       * the system already has any interdiction (queued, active, or resolved).
 
-    Otherwise roll against ``INTERDICTION_CHANCE``.
+    Otherwise roll against the region's ``boarding_chance``.
     """
     if system.interdiction is not None:
         return False
@@ -147,7 +147,7 @@ def should_attempt_interdiction(system, ship, galaxy, rng) -> bool:
         return False
     if system.name == galaxy.home_system:
         return False
-    return rng.random() < INTERDICTION_CHANCE
+    return rng.random() < boarding_chance(system.depth)
 
 
 # ---------------------------------------------------------------------------
@@ -155,19 +155,19 @@ def should_attempt_interdiction(system, ship, galaxy, rng) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _pirate_definitions() -> list:
-    """The creatures that crew boarding craft."""
+def _pirate_definitions(depth: int) -> list:
+    """The creatures that crew boarding craft *depth* jumps from home."""
     from data.enemies import BOARDING, COMMUNITIES
 
     (crew,) = COMMUNITIES[BOARDING]
-    return crew.creatures(depth=0)
+    return crew.creatures(depth)
 
 
-def _spawn_pirates_in_room(craft_room, game_map, rng, count) -> list:
+def _spawn_pirates_in_room(craft_room, game_map, rng, count, depth: int = 0) -> list:
     """Build *count* pirate Entities placed at distinct walkable tiles inside *craft_room*."""
     from game.factories import build_enemy
 
-    defns = _pirate_definitions()
+    defns = _pirate_definitions(depth)
     if not defns:
         return []
 
@@ -244,8 +244,8 @@ def _airlock_with_interior(airlocks: list[dict], interior_pos: tuple[int, int]) 
     return None
 
 
-def start_interdiction(interdiction: Interdiction, ship, rng) -> None:
-    """Generate a pirate ship, compose with the player ship, spawn pirates.
+def start_interdiction(interdiction: Interdiction, ship, rng, depth: int = 0) -> None:
+    """Generate a pirate ship, compose with the player ship, spawn the pirates to be met *depth* jumps out.
 
     Mutates *interdiction* in place. Replaces ``ship.game_map`` with the
     composite map (the original is preserved on ``interdiction.original_ship_map``).
@@ -298,8 +298,8 @@ def start_interdiction(interdiction: Interdiction, ship, rng) -> None:
         layout.pirate_offset[1] + r_airlock["interior_door"][1],
     )
 
-    count = rng.randint(MIN_PIRATES, MAX_PIRATES)
-    interdiction.pirate_entities = _spawn_pirates_in_room(layout.spawn_room, layout.composite_map, rng, count)
+    count = rng.randint(*region_at(depth).boarders)
+    interdiction.pirate_entities = _spawn_pirates_in_room(layout.spawn_room, layout.composite_map, rng, count, depth)
     interdiction.started = True
 
 

@@ -6,7 +6,7 @@ import random
 from dataclasses import asdict
 
 from data.hazards import HAZARDS
-from data.items import all_loot
+from data.items import pick_loot
 from game.entity import Entity
 from world import tile_types
 from world.dungeon_gen.rooms import RectRoom, _near_exit
@@ -144,6 +144,7 @@ def _dress_ship_room(
     rng: random.Random,
     exit_pos: tuple[int, int] | None = None,
     has_nav_unit: bool = False,
+    depth: int = 0,
 ) -> None:
     """Place themed decorations and interactables in a ship room."""
     dressing = _ROOM_DRESSING.get(room.label)
@@ -211,7 +212,6 @@ def _dress_ship_room(
     int_min, int_max = dressing["interactable_count"]
     loot_chance = dressing["loot_chance"]
     hazard_chance = dressing["hazard_chance"]
-    loot_pool = all_loot()
     hazard_pool = HAZARDS
 
     nav_placed = False
@@ -225,7 +225,7 @@ def _dress_ship_room(
             loot = {"char": "\u2302", "color": [0, 255, 200], "name": "Navigation Unit", "type": "nav_unit", "value": 1}
             nav_placed = True
         else:
-            loot = rng.choice(loot_pool) if rng.random() < loot_chance else None
+            loot = pick_loot(rng, depth) if rng.random() < loot_chance else None
         occupied.add(pos)
         game_map.entities.append(_make_interactable(pos[0], pos[1], ch, color, name, hazard, loot))
 

@@ -1,6 +1,7 @@
 """Tests for enemy pickpocketing / item stealing (Emergent Interaction #2)."""
 
 from game.actions import MeleeAction
+from game.entity import BARE_HANDS
 from game.loadout import Loadout
 from tests.conftest import (
     DEFAULT_AI_CONFIG,
@@ -244,7 +245,7 @@ class TestMeleePowerRecalcAfterSteal:
             MeleeAction(player).perform(engine, pirate)
 
         assert weapon in pirate.inventory
-        assert pirate.fighter.power == base_power + 3
+        assert pirate.fighter.power == BARE_HANDS + 3 > base_power
 
 
 # ---- Flee urgency with stolen loot ----

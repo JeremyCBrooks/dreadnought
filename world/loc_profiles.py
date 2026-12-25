@@ -31,6 +31,7 @@ class LocationProfile:
     hull_breach_chance: float = 0.0  # chance of hull breaches on a hulled map
     rock_breaches: bool = False  # perimeter breaches cut through rock to space
     themed_dressing: bool = False  # rooms already carry themed furnishings
+    stocked_rooms: int | None = None  # how many rooms may have items lying about (None: any of them)
 
     @property
     def vacuum_chance(self) -> float:
@@ -97,6 +98,7 @@ PROFILES: dict[str, LocationProfile] = {
         corridor_style="open",
         max_rooms=12,
         wall_interactable="Storage cabinet",
+        stocked_rooms=14,
         fully_lit=True,
         fov_radius=20,
         room_specs=[

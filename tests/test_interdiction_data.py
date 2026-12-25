@@ -5,11 +5,8 @@ from __future__ import annotations
 import random
 from types import SimpleNamespace
 
-import pytest
-
 from game.entity import Entity, Fighter
 from game.interdiction import (
-    INTERDICTION_CHANCE,
     Interdiction,
     should_attempt_interdiction,
 )
@@ -87,18 +84,6 @@ def test_alive_pirate_count_treats_missing_fighter_as_dead():
     assert i.alive_pirate_count() == 0
 
 
-# ---- INTERDICTION_CHANCE constant ----
-
-
-def test_interdiction_chance_constant_is_a_probability():
-    assert 0.0 <= INTERDICTION_CHANCE <= 1.0
-
-
-def test_interdiction_chance_default_value():
-    # Currently set to 1.0 for active playtesting; revisit before release.
-    assert INTERDICTION_CHANCE == pytest.approx(1.0)
-
-
 # ---- should_attempt_interdiction gating ----
 
 
@@ -151,16 +136,14 @@ def test_should_attempt_returns_true_when_roll_succeeds():
 
 def test_should_attempt_returns_false_when_roll_fails(monkeypatch):
     """With a low chance, a high-value roll should fail."""
-    monkeypatch.setattr("game.interdiction.INTERDICTION_CHANCE", 0.1)
+    monkeypatch.setattr("game.interdiction.boarding_chance", lambda depth: 0.1)
     sys = StarSystem("Frontier")
     assert should_attempt_interdiction(sys, _stub_ship(2), _stub_galaxy(), _ForceRng(0.99)) is False
 
 
 def test_should_attempt_distribution_roughly_matches_chance(monkeypatch):
-    """Over 10k rolls, hit rate should land near INTERDICTION_CHANCE."""
-    # Use a tunable mid-range chance to verify the distribution math regardless
-    # of what the global constant is set to (currently 1.0 for playtest).
-    monkeypatch.setattr("game.interdiction.INTERDICTION_CHANCE", 0.10)
+    """Over 10k rolls, hit rate should land near the chance."""
+    monkeypatch.setattr("game.interdiction.boarding_chance", lambda depth: 0.10)
     ship = _stub_ship()
     galaxy = _stub_galaxy()
     rng = random.Random(12345)

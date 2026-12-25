@@ -54,13 +54,47 @@ def reveal_dreadnought_if_ready(engine: Engine) -> None:
     )
 
 
+def _refuel(engine: Engine, cell: Entity) -> None:
+    """Empty a fuel cell into the tank, or keep it if there is no room for all of it."""
+    ship = engine.ship
+    if ship.max_fuel - ship.fuel < cell.item["value"]:
+        ship.add_cargo(cell)
+        return
+    ship.add_fuel(cell.item["value"])
+    engine.message_log.add_message(f"{cell.name} emptied into the tank. (+{cell.item['value']} fuel)", EQUIP_MSG)
+
+
+def refuel_from_hold(engine: Engine) -> None:
+    """Use up whatever fuel cells in the hold there is room in the tank for."""
+    cells = [item for item in engine.ship.cargo if item.item and item.item.get("type") == "fuel"]
+    for cell in cells:
+        engine.ship.remove_cargo(cell)
+        _refuel(engine, cell)
+
+
+def _hang_up_suit(engine: Engine, suit: Entity) -> None:
+    ship = engine.ship
+    if suit.name in ship.suits:
+        ship.add_cargo(suit)
+        return
+    ship.suits.append(suit.name)
+    engine.message_log.add_message(f"{suit.name} stowed. You can pick it at your next briefing.", EQUIP_MSG)
+
+
 # Item type → (what the ship does with one, what happens after all of that type are in).
 # Order is the order the messages appear in. Add a salvage type here, nowhere else.
 _SALVAGE: dict[str, tuple[SalvageHandler, Callable[[Engine], None] | None]] = {
     "reactor_core": (_convert_reactor_core, None),
+    "fuel": (_refuel, refuel_from_hold),
+    "suit": (_hang_up_suit, None),
     "nav_unit": (_install_nav_unit, reveal_dreadnought_if_ready),
     "dreadnought_core": (_stow_dreadnought_core, None),
 }
+
+
+def is_salvage(item: Entity) -> bool:
+    """True for something the ship has a use for rather than the player."""
+    return bool(item.item) and item.item.get("type") in _SALVAGE
 
 
 def unload_mission_salvage(engine: Engine, inventory: list[Entity]) -> None:

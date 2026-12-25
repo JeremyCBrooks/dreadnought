@@ -42,6 +42,7 @@ def _make_two_system_galaxy():
         arrive_at=lambda name, **_: None,
         _unexplored_frontier={"OtherSystem"},
         travel_cost=lambda dest: 1,
+        is_explored=lambda name: True,
     )
     return galaxy
 

@@ -87,6 +87,15 @@ class StarSystem:
         self.interdiction: Interdiction | None = None
 
 
+def _jumps_from_home(gx: int, gy: int) -> int:
+    """The fewest jumps that could reach a grid cell from home, whatever routes turn out to exist.
+
+    A place's depth is this, not the length of today's shortest route: it
+    decides how the place is built, so it must never change.
+    """
+    return max(abs(gx), abs(gy))
+
+
 def _direction(ax: int, ay: int, bx: int, by: int) -> tuple[int, int]:
     """Snap relative direction from (ax,ay) to (bx,by) to one of 8 cardinal/diagonal."""
     dx = bx - ax
@@ -144,7 +153,6 @@ class Galaxy:
 
         # Expand home frontier so player has somewhere to go
         self._expand_frontier(home.name, min_exits=2)
-        self._assign_depths()
 
     def _system_seed(self, gx: int, gy: int) -> int:
         """Deterministic seed for a grid position."""
@@ -170,7 +178,9 @@ class Galaxy:
                 env["low_gravity"] = 1
             locations.append(Location(loc_name, lt, environment=env or None, system_name=name))
 
-        system = StarSystem(name, locations, depth=0, star_type=pick_star_type(rng), gx=gx, gy=gy)
+        system = StarSystem(
+            name, locations, depth=_jumps_from_home(gx, gy), star_type=pick_star_type(rng), gx=gx, gy=gy
+        )
         self.systems[name] = system
         self._occupied_positions[(gx, gy)] = name
 
@@ -306,6 +316,10 @@ class Galaxy:
 
         return len(sys.connections) > existing_count
 
+    def is_explored(self, system_name: str) -> bool:
+        """True once the player has been to the system."""
+        return system_name not in self._unexplored_frontier
+
     def travel_cost(self, destination: str) -> int:
         """Return fuel cost to travel to *destination*: 2 if frontier, 1 if explored."""
         return 2 if destination in self._unexplored_frontier else 1
@@ -322,15 +336,11 @@ class Galaxy:
         """
         # Arriving explores a system, even one generated as a dead end (the Dreadnought's).
         self._unexplored_frontier.discard(system_name)
-        changed = self._expand_frontier(system_name)
+        self._expand_frontier(system_name)
         if not self._unexplored_frontier and system_name != self.dreadnought_system:
             # Graph would close - force at least one new exit from this system
             self._generated_frontiers.discard(system_name)
-            changed = (
-                self._expand_frontier(system_name, min_exits=len(self.systems[system_name].connections) + 1) or changed
-            )
-        if changed:
-            self._assign_depths()
+            self._expand_frontier(system_name, min_exits=len(self.systems[system_name].connections) + 1)
 
         if ship is None or rng is None:
             return None
@@ -340,25 +350,11 @@ class Galaxy:
         if not should_attempt_interdiction(system, ship, self, rng):
             return None
         interdiction = Interdiction()
-        start_interdiction(interdiction, ship, rng)
+        start_interdiction(interdiction, ship, rng, depth=system.depth)
         if not interdiction.started:
             return None
         system.interdiction = interdiction
         return interdiction
-
-    def _assign_depths(self) -> None:
-        from collections import deque
-
-        distances: dict[str, int] = {self.home_system: 0}
-        queue = deque([self.home_system])
-        while queue:
-            name = queue.popleft()
-            for neighbor in self.systems[name].connections:
-                if neighbor not in distances:
-                    distances[neighbor] = distances[name] + 1
-                    queue.append(neighbor)
-        for name, sys in self.systems.items():
-            sys.depth = distances.get(name, 0)
 
     def _deepest_free_position(self, rng: random.Random) -> tuple[StarSystem, tuple[int, int]]:
         """The deepest system with an empty grid cell beside it, and that cell.
@@ -369,6 +365,7 @@ class Galaxy:
         for system in sorted(self.systems.values(), key=lambda s: (-s.depth, s.name)):
             dirs = list(_DIRECTIONS)
             rng.shuffle(dirs)
+            dirs.sort(key=lambda d: -_jumps_from_home(system.gx + d[0], system.gy + d[1]))
             for dx, dy in dirs:
                 pos = (system.gx + dx, system.gy + dy)
                 if pos not in self._occupied_positions:
@@ -399,7 +396,7 @@ class Galaxy:
         system = StarSystem(
             name,
             [loc],
-            depth=0,
+            depth=_jumps_from_home(gx, gy),
             star_type="red_supergiant",
             gx=gx,
             gy=gy,
@@ -417,6 +414,5 @@ class Galaxy:
         # Unexplored frontier - travel cost 2
         self._unexplored_frontier.add(name)
 
-        self._assign_depths()
         self.dreadnought_system = name
         return name

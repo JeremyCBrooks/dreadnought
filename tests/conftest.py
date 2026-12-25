@@ -38,6 +38,12 @@ def _reset_debug_flags():
 
 
 @pytest.fixture
+def pirates_never_miss(monkeypatch):
+    """Pirates board in every system they can, instead of now and then."""
+    monkeypatch.setattr("game.interdiction.boarding_chance", lambda depth: 1.0)
+
+
+@pytest.fixture
 def engine():
     """Engine instance for testing (no tcod window)."""
     return Engine()

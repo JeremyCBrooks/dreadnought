@@ -10,7 +10,7 @@ from data.interactables import (
     WALL_INTERACTABLES,
     interactable_by_name,
 )
-from data.items import ITEMS, SCANNERS, all_loot, build_item_data, item_by_name, scanner_by_name
+from data.items import ITEMS, SCANNERS, build_item_data, item_by_name, loot_entry, scanner_by_name
 
 
 class TestLoadCategories:
@@ -20,7 +20,7 @@ class TestLoadCategories:
 
     def test_items_returns_list(self):
         assert isinstance(ITEMS, list)
-        assert len(ITEMS) == 8
+        assert len(ITEMS) == len({i.name for i in ITEMS})
 
     def test_scanners_returns_list(self):
         assert isinstance(SCANNERS, list)
@@ -193,12 +193,13 @@ class TestEnemyAiConfig:
         assert cfg["can_open_doors"] is False
 
 
-class TestAllLoot:
-    def test_length(self):
-        assert len(all_loot()) == len(ITEMS) + len(SCANNERS)
+def _all_loot() -> list[dict]:
+    return [loot_entry(d) for d in [*ITEMS, *SCANNERS]]
 
+
+class TestLootEntries:
     def test_items_have_type_and_value(self):
-        for entry in all_loot():
+        for entry in _all_loot():
             assert "type" in entry
             assert "value" in entry
             assert "char" in entry
@@ -207,14 +208,14 @@ class TestAllLoot:
 
     def test_scanners_normalized(self):
         scanner_names = {s.name for s in SCANNERS}
-        for entry in all_loot():
+        for entry in _all_loot():
             if entry["name"] in scanner_names:
                 assert entry["type"] == "scanner"
                 assert "scanner_tier" in entry
 
     def test_no_none_values(self):
-        """all_loot() dicts should not contain None values for unused fields."""
-        for entry in all_loot():
+        """Loot entries should not contain None values for unused fields."""
+        for entry in _all_loot():
             for key, val in entry.items():
                 assert val is not None, f"{entry['name']} has None for '{key}'"
 

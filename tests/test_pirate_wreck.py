@@ -8,6 +8,7 @@ more, so nothing ever spawns aboard.
 from __future__ import annotations
 
 import numpy as np
+import pytest
 
 from data.names import LOCATION_TYPES, WRECK_LOC_TYPE
 from game.entity import Entity
@@ -20,6 +21,8 @@ from web.save_load import _galaxy_from_dict, _galaxy_to_dict
 from world import tile_types
 from world.boarding_ship import generate_pirate_ship
 from world.galaxy import Galaxy
+
+pytestmark = pytest.mark.usefixtures("pirates_never_miss")
 
 # Seed 1's ship has an airlock pirates can reach; seed 37's never does.
 BOARDABLE_SEED = 1

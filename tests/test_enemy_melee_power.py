@@ -1,5 +1,6 @@
 """Tests for AI melee power recalculation (Phase 2)."""
 
+from game.entity import BARE_HANDS
 from game.helpers import recalc_melee_power_ai
 from tests.conftest import make_creature, make_melee_weapon
 
@@ -10,7 +11,13 @@ class TestRecalcMeleePowerAI:
         weapon = make_melee_weapon(value=3)
         enemy.inventory.append(weapon)
         recalc_melee_power_ai(enemy)
-        assert enemy.fighter.power == 2 + 3
+        assert enemy.fighter.power == BARE_HANDS + 3
+
+    def test_a_poor_weapon_never_makes_a_creature_weaker(self):
+        enemy = make_creature(power=4)
+        enemy.inventory.append(make_melee_weapon(value=2))
+        recalc_melee_power_ai(enemy)
+        assert enemy.fighter.power == 4
 
     def test_no_weapon_keeps_base_power(self):
         enemy = make_creature(power=2)

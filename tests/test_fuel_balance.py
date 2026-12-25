@@ -46,6 +46,7 @@ def _make_two_system_galaxy(dest_frontier=True, dest_locations=None):
         arrive_at=lambda name, **_: None,
         _unexplored_frontier=frontier,
         travel_cost=lambda dest: 2 if dest in frontier else 1,
+        is_explored=lambda name: True,
     )
     return galaxy
 
@@ -167,6 +168,7 @@ def test_adrift_prefers_unvisited_derelicts():
         arrive_at=lambda name, **_: None,
         _unexplored_frontier=frontier,
         travel_cost=lambda dest: 2 if dest in frontier else 1,
+        is_explored=lambda name: True,
     )
 
     counts = {"DerelictSys": 0, "PlainSys": 0}

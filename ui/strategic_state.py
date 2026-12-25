@@ -13,6 +13,7 @@ from data.colors import (
     FOCUS_MARKER,
     HEADER_SEP,
     HEADER_TEXT,
+    HP_GREEN,
     LOCATION_NAME,
     LOCATION_UNVISITED,
     LOCATION_VISITED,
@@ -21,7 +22,9 @@ from data.colors import (
     WHITE,
     Color,
 )
+from data.regions import region_at
 from engine.game_state import State
+from game.salvage import refuel_from_hold
 from ui.helm_console import Gauge, KeyHint, Span, gauge_spans, keycap_spans, print_spans, ratio_color, spans_width
 
 if TYPE_CHECKING:
@@ -288,6 +291,8 @@ class StrategicState(State):
 
                             engine.push_state(BreakAwayState(self, dest_name))
                             return True
+                    if engine.ship.fuel < cost:
+                        refuel_from_hold(engine)
                     if not engine.ship.consume_fuel(cost):
                         if engine.ship.fuel == 0:
                             self._drift(engine)
@@ -332,6 +337,12 @@ class StrategicState(State):
 
     def _arrive(self, engine: Engine, dest_name: str, interdictable: bool = True) -> None:
         """Put the ship in *dest_name*; pirates may be waiting unless *interdictable* is False."""
+        from game.player_state import rest
+
+        self._announce_region(engine, dest_name)
+        healed = rest(engine.saved_player)
+        if healed:
+            engine.message_log.add_message(f"You patch yourself up on the way. (+{healed} HP)", HP_GREEN)
         self.galaxy.current_system = dest_name
         if interdictable:
             from game.interdiction import docking_alert
@@ -345,6 +356,14 @@ class StrategicState(State):
         if self._life_between_jumps(engine):
             return
         self._check_victory(engine)
+
+    def _announce_region(self, engine: Engine, dest_name: str) -> None:
+        """Say so when *dest_name* is the first place the player reaches in its region."""
+        galaxy = self.galaxy
+        region = region_at(galaxy.systems[dest_name].depth)
+        known = {region_at(system.depth).name for name, system in galaxy.systems.items() if galaxy.is_explored(name)}
+        if region.name not in known:
+            engine.message_log.add_message(region.arrival, WARNING)
 
     def _life_between_jumps(self, engine: Engine) -> bool:
         """Wrecks get settled and stowaways get busy. Returns True if that ended the game."""

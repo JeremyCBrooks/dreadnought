@@ -35,6 +35,7 @@ def _galaxy_with_interdiction(interdiction):
         arrive_at=lambda name, **_: None,
         _unexplored_frontier=set(),
         travel_cost=lambda dest: 1,
+        is_explored=lambda name: True,
         dreadnought_system=None,
         seed=1,
     )

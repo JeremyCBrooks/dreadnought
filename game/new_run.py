@@ -28,6 +28,7 @@ def clear_run(engine: Engine) -> None:
 
 def start_run(engine: Engine, seed: int | None = None) -> None:
     """Give *engine* a new galaxy (a random one without *seed*) and a new ship, with nothing left of any earlier run."""
+    from game.player_state import starting_snapshot
     from game.ship import Ship
     from world.galaxy import Galaxy
 
@@ -35,3 +36,4 @@ def start_run(engine: Engine, seed: int | None = None) -> None:
     engine.galaxy = Galaxy(seed=seed)
     engine.ship = Ship()
     engine.ship.generate_interior(engine.galaxy.seed)
+    engine.saved_player = starting_snapshot()

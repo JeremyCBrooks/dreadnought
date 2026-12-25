@@ -5,6 +5,7 @@ import random
 from data.enemies import enemy_by_name
 from data.items import item_by_name, scanner_by_name
 from game.actions import PickupAction
+from game.entity import BARE_HANDS
 from game.factories import build_enemy, build_enemy_inventory, build_item_entity
 from tests.conftest import enter_ship, make_engine, new_game
 
@@ -43,7 +44,7 @@ def test_enemy_melee_power_includes_its_best_weapon():
             (i.item["value"] for i in enemy.inventory if i.item.get("weapon_class") == "melee"),
             default=0,
         )
-        assert enemy.fighter.power == defn.power + bonus
+        assert enemy.fighter.power == max(defn.power, BARE_HANDS + bonus)
 
 
 def test_build_enemy_draws_exactly_what_the_inventory_roll_draws():

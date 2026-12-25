@@ -19,6 +19,7 @@ from data.colors import (
     WHITE,
 )
 from data.hazards import CONDITION_NOTES
+from data.regions import region_at
 from engine.game_state import State
 
 if TYPE_CHECKING:
@@ -68,9 +69,10 @@ class BriefingState(State):
         self._suits: list[Suit] = []
 
     def on_enter(self, engine: Engine) -> None:
-        from game.suit import EVA_SUIT, HAZARD_SUIT
+        from game.suit import STANDARD_SUITS, suit_by_name
 
-        self._suits = [EVA_SUIT, HAZARD_SUIT]
+        found = engine.ship.suits if engine.ship is not None else []
+        self._suits = [*STANDARD_SUITS, *(suit_by_name(name) for name in found)]
         # Picks left over from a briefing the player backed out of go back to the hold.
         if engine.ship is not None:
             engine.ship.cargo.extend(engine.mission_loadout)
@@ -136,7 +138,8 @@ class BriefingState(State):
         y = by + 3
         console.print(x=bx + 2, y=y, string=f"Location: {self.location.name}", fg=PICKUP)
         y += 1
-        console.print(x=bx + 2, y=y, string=f"Type: {self.location.loc_type}", fg=HEADER_TEXT)
+        where = f"Type: {self.location.loc_type}   Region: {region_at(self.depth).name}"
+        console.print(x=bx + 2, y=y, string=where, fg=HEADER_TEXT)
         from game.creatures import community_of
 
         community = community_of(self.location)

@@ -9,7 +9,7 @@ from dataclasses import asdict
 from data.enemies import EnemyDef
 from data.hazards import HAZARDS
 from data.interactables import FLOOR_INTERACTABLES, interactable_by_name
-from data.items import ITEMS, all_loot
+from data.items import ITEMS, pick_item, pick_loot
 from game.entity import Entity
 from game.factories import build_enemy, build_item_entity
 from world.dungeon_gen.rooms import RectRoom, _near_exit, _random_room_pos, _room_wall_positions
@@ -186,12 +186,13 @@ def _spawn_items(
     rng: random.Random,
     max_items: int = 1,
     exit_pos: tuple[int, int] | None = None,
+    depth: int = 0,
 ) -> None:
     for _ in range(rng.randint(0, max_items)):
         x, y = _random_room_pos(room, rng)
         if not _can_spawn_at(game_map, x, y, exit_pos):
             continue
-        defn = rng.choice(ITEMS)
+        defn = pick_item(rng, depth, ITEMS)
         game_map.entities.append(build_item_entity(defn, x, y))
 
 
@@ -203,6 +204,7 @@ def _spawn_interactables(
     hazard_chance: float = 0.2,
     wall_interactable_name: str | None = None,
     exit_pos: tuple[int, int] | None = None,
+    depth: int = 0,
 ) -> None:
     floor_pool = list(FLOOR_INTERACTABLES)
     wall_defn = interactable_by_name(wall_interactable_name) if wall_interactable_name else None
@@ -210,7 +212,6 @@ def _spawn_interactables(
     if not pool:
         return
 
-    loot_pool = all_loot()
     for _ in range(count):
         defn = rng.choice(pool)
         ch, color, name = defn.char, defn.color, defn.name
@@ -239,5 +240,5 @@ def _spawn_interactables(
         hazard = None
         if rng.random() < hazard_chance:
             hazard = asdict(rng.choice(HAZARDS))
-        loot = rng.choice(loot_pool) if rng.random() < 0.6 else None
+        loot = pick_loot(rng, depth) if rng.random() < 0.6 else None
         game_map.entities.append(_make_interactable(x, y, ch, color, name, hazard, loot))

@@ -65,6 +65,7 @@ def _make_graph_galaxy():
         arrive_at=lambda name, **_: None,
         _unexplored_frontier=frontier,
         travel_cost=lambda dest: 2 if dest in frontier else 1,
+        is_explored=lambda name: True,
     )
     return galaxy
 
@@ -191,6 +192,7 @@ class TestNavigationFocus:
             arrive_at=lambda name, **_: None,
             _unexplored_frontier=frontier,
             travel_cost=lambda dest: 2 if dest in frontier else 1,
+            is_explored=lambda name: True,
         )
         state = StrategicState(galaxy)
         engine = _make_engine(galaxy)
@@ -243,6 +245,7 @@ class TestLabelPositioning:
             home_system="Center",
             _unexplored_frontier=frontier,
             travel_cost=lambda dest: 2 if dest in frontier else 1,
+            is_explored=lambda name: True,
         )
         state = StrategicState(galaxy)
         engine = _make_engine(galaxy)
@@ -292,6 +295,7 @@ class TestLabelPositioning:
             home_system="Center",
             _unexplored_frontier=frontier,
             travel_cost=lambda dest: 2 if dest in frontier else 1,
+            is_explored=lambda name: True,
         )
         state = StrategicState(galaxy)
         engine = _make_engine(galaxy)

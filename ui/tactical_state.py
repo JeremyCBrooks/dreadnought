@@ -8,6 +8,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from data.colors import DARK_GRAY, EQUIP_MSG, GRAY, PROMPT
+from data.regions import region_at
 from engine.game_state import State
 from engine.keys import action_keys, cancel_keys, confirm_keys, is_action
 from engine.keys import move_keys as _move_keys
@@ -51,20 +52,12 @@ Color = tuple[int, int, int]
 
 
 def _area_key(location: Location | None) -> str:
-    """Stable key for area cache: the place's name, which is unique.
-
-    Not its depth, which can change as the galaxy grows: the place would be
-    rebuilt, and whatever lay there forgotten.
-    """
+    """Stable key for area cache: the place's name, which is unique."""
     return location.name if location else "the dungeon"
 
 
 def _area_seed(location_name: str) -> int:
-    """Deterministic seed for a place's layout, so the same place is always laid out the same.
-
-    Not keyed on depth: a system's depth can change as the galaxy grows, and the
-    player's changes to a place (Location.tile_changes) only fit its own layout.
-    """
+    """Deterministic seed for a place's layout, so the same place is always laid out the same."""
     raw = hashlib.md5(f"{location_name}_0".encode(), usedforsecurity=False).hexdigest()[:8]
     return int(raw, 16)
 
@@ -92,9 +85,6 @@ class TacticalState(State):
         self._death_cause: str | None = None
         self._death_fade_start: float = 0.0
 
-    def _max_enemies(self) -> int:
-        return min(max(1, 1 + self.depth), 3)
-
     # ------------------------------------------------------------------
     # Lifecycle
     # ------------------------------------------------------------------
@@ -111,7 +101,7 @@ class TacticalState(State):
         loc_name = self.location.name if self.location else "the dungeon"
         key = _area_key(self.location)
         seed = _area_seed(loc_name)
-        max_enemies = self._max_enemies()
+        region = region_at(self.depth)
 
         # Environment and suit: from location data (galaxy sets vacuum for
         # derelicts/asteroids; starbases are pressurised unless breached).
@@ -151,7 +141,8 @@ class TacticalState(State):
                 respawn_creatures(
                     game_map,
                     rooms,
-                    max_enemies=max_enemies,
+                    max_enemies=region.per_room,
+                    max_total_enemies=region.per_place,
                     seed=None,
                     loc_type=loc_type,
                     depth=self.depth,
@@ -165,7 +156,8 @@ class TacticalState(State):
             respawn_creatures(
                 game_map,
                 rooms,
-                max_enemies=max_enemies,
+                max_enemies=region.per_room,
+                max_total_enemies=region.per_place,
                 seed=None,
                 loc_type=loc_type,
                 depth=self.depth,
@@ -175,7 +167,8 @@ class TacticalState(State):
             game_map, rooms, exit_pos = generate_dungeon(
                 width=layout.map_w,
                 height=layout.map_h,
-                max_enemies=max_enemies,
+                max_enemies=region.per_room,
+                max_total_enemies=region.per_place,
                 max_items=1,
                 seed=seed,
                 loc_type=loc_type,

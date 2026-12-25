@@ -5,7 +5,7 @@ from __future__ import annotations
 import random
 
 from data.enemies import enemy_by_name
-from data.items import ITEMS, all_loot, item_by_name
+from data.items import ITEMS, item_by_name
 from game.actions import MeleeAction
 from game.entity import Entity, Fighter
 from game.factories import build_enemy
@@ -34,7 +34,6 @@ class TestSentryBlaster:
 
     def test_is_found_nowhere_but_on_turrets(self):
         assert SALVAGE not in {i.name for i in ITEMS}
-        assert SALVAGE not in {d["name"] for d in all_loot()}
         carriers = [c for c in (enemy_by_name(n) for n in ("Sentry Turret",)) if SALVAGE in dict(c.loot_table)]
         assert carriers
 

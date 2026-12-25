@@ -6,16 +6,20 @@ could not find a docking point is a non-event and leaves no trace at all.
 
 from __future__ import annotations
 
+import pytest
+
 from game.entity import Entity
 from game.interdiction import current_interdiction
 from tests.conftest import FakeEvent, enter_ship, key_for, new_game, render_collecting, row_text
 from ui.break_away_state import BreakAwayState
 from ui.strategic_state import _direction, helm_layout
 
-# Seed 1's ship has an airlock pirates can reach; seed 37's lone side airlock
+pytestmark = pytest.mark.usefixtures("pirates_never_miss")
+
+# Seed 1's ship has an airlock pirates can reach; seed 40's lone side airlock
 # can never be reached by a boarding corridor.
 BOARDABLE_SEED = 1
-UNBOARDABLE_SEED = 37
+UNBOARDABLE_SEED = 40
 
 
 def _game_with_cargo(seed: int):

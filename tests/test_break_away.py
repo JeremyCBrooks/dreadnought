@@ -44,6 +44,7 @@ def _interdicted_game(fuel: int = 5) -> tuple[Engine, StrategicState, Interdicti
         home_system="Home",
         arrive_at=lambda name, **kwargs: arrivals.append((name, kwargs)),
         travel_cost=lambda dest: TRAVEL_COST,
+        is_explored=lambda name: True,
         dreadnought_system=None,
         seed=42,
         arrivals=arrivals,

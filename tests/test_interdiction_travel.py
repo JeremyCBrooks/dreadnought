@@ -53,6 +53,7 @@ def _two_system_galaxy() -> SimpleNamespace:
         arrive_at=lambda name, **_: None,
         _unexplored_frontier=set(),
         travel_cost=lambda dest: 1,
+        is_explored=lambda name: True,
         dreadnought_system=None,
         seed=42,
     )

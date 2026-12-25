@@ -22,6 +22,9 @@ class ItemDef:
     range: int | None = None
     ammo: int | None = None
     max_ammo: int | None = None
+    # Where it turns up: from this many jumps out, and how often next to everything else that does.
+    min_depth: int = 0
+    weight: int = 10
 
 
 @dataclass(frozen=True, slots=True)
@@ -33,6 +36,8 @@ class ScannerDef:
     range: int
     type: str
     value: int
+    min_depth: int = 0
+    weight: int = 10
 
 
 ITEMS: list[ItemDef] = [
@@ -83,6 +88,37 @@ ITEMS: list[ItemDef] = [
     ItemDef(char="O", color=(100, 200, 255), name="O2 Canister", type="o2", value=20),
     # value: how many breaches it can still seal (see game.consumables).
     ItemDef(char="#", color=(80, 200, 180), name="Hull Patch", type="hull_repair", value=3),
+    # value: units of fuel. Goes into the tank back aboard (see game.salvage), like a reactor core.
+    ItemDef(char="*", color=(255, 170, 60), name="Fuel Cell", type="fuel", value=2, weight=8),
+    # ---- Worth the trip out ----
+    ItemDef(char="!", color=(120, 255, 200), name="Trauma Kit", type="heal", value=10, min_depth=2, weight=7),
+    ItemDef(
+        char="/",
+        color=(120, 220, 255),
+        name="Plasma Cutter",
+        type="weapon",
+        value=4,
+        weapon_class="melee",
+        durability=8,
+        max_durability=8,
+        min_depth=2,
+        weight=8,
+    ),
+    ItemDef(
+        char="}",
+        color=(120, 180, 255),
+        name="Pulse Rifle",
+        type="weapon",
+        value=4,
+        weapon_class="ranged",
+        range=6,
+        ammo=15,
+        max_ammo=15,
+        min_depth=2,
+        weight=7,
+    ),
+    # Worn, not carried: brought home, it can be picked at a briefing (see game.suit).
+    ItemDef(char="&", color=(200, 200, 160), name="Armoured Suit", type="suit", value=1, min_depth=2, weight=4),
 ]
 
 SCANNERS: list[ScannerDef] = [
@@ -166,6 +202,9 @@ def item_by_name(name: str) -> ItemDef:
 # Items a run cannot be won without: never destroyed with whoever carries them.
 MISSION_ITEM_TYPES: frozenset[str] = frozenset({"nav_unit", "dreadnought_core"})
 
+# What everyone sets out with, in their pack.
+STARTING_KIT: tuple[str, ...] = ("Bent Pipe", "Med-kit", "O2 Canister")
+
 # What a trader gives (and asks) for each item, in credit.
 TRADE_VALUES: dict[str, int] = {
     "Med-kit": 2,
@@ -176,6 +215,11 @@ TRADE_VALUES: dict[str, int] = {
     "Repair Kit": 2,
     "O2 Canister": 1,
     "Hull Patch": 3,
+    "Fuel Cell": 3,
+    "Trauma Kit": 4,
+    "Plasma Cutter": 4,
+    "Pulse Rifle": 5,
+    "Armoured Suit": 6,
     "Basic Scanner": 2,
     "Advanced Scanner": 4,
     "Military Scanner": 6,
@@ -198,12 +242,20 @@ def scanner_by_name(name: str) -> ScannerDef:
     return _SCANNERS_BY_NAME[name]
 
 
-_ALL_LOOT: list[dict[str, Any]] = [{k: v for k, v in asdict(d).items() if v is not None} for d in [*ITEMS, *SCANNERS]]
+def loot_entry(definition: ItemDef | ScannerDef) -> dict[str, Any]:
+    """*definition* as a furnishing holds it: plain data, without where it is found or what it lacks."""
+    return {k: v for k, v in asdict(definition).items() if v is not None and k not in ("min_depth", "weight")}
 
 
-def all_loot() -> list[dict[str, Any]]:
-    """Return a fresh copy of the merged items + scanners list."""
-    return [dict(d) for d in _ALL_LOOT]
+def pick_item[D: (ItemDef, ScannerDef)](rng: _random_mod.Random, depth: int, pool: list[D]) -> D:
+    """Something from *pool* that turns up *depth* jumps from home."""
+    found = [d for d in pool if d.min_depth <= depth]
+    return rng.choices(found, weights=[d.weight for d in found])[0]
+
+
+def pick_loot(rng: _random_mod.Random, depth: int) -> dict[str, Any]:
+    """What a furnishing *depth* jumps from home might hold: any item or scanner found there."""
+    return loot_entry(pick_item(rng, depth, [*ITEMS, *SCANNERS]))
 
 
 # Keys that belong in an Entity.item dict (beyond type/value/uses).

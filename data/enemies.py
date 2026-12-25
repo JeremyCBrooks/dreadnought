@@ -314,6 +314,7 @@ ENEMIES: list[EnemyDef] = [
         name="Breacher",
         kill_verb="Cut down",
         max_per_place=1,
+        min_depth=2,
         hp=9,
         defense=3,
         power=4,
