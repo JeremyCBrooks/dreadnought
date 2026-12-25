@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from game.entity import BARE_HANDS, Entity, Fighter
 from game.loadout import Loadout, recalc_melee_power
+
+if TYPE_CHECKING:
+    import random
 
 PLAYER_HP = 10
 PLAYER_DEFENSE = 0
@@ -67,14 +72,17 @@ def apply_snapshot(player: Entity, snapshot: dict | None) -> None:
     recalc_melee_power(player)
 
 
-def starting_snapshot() -> dict:
-    """Record of a player about to begin a run: in good health, with the starting kit, weapon in hand."""
-    from data.items import STARTING_KIT, item_by_name
+def starting_snapshot(rng: random.Random | None = None) -> dict:
+    """Record of a player about to begin a run: in good health, with the starting kit, its gear in hand.
+
+    *rng* decides how worn the kit is.
+    """
+    from data.items import STARTING_KIT, item_definition
     from game.factories import build_item_entity
     from game.loadout import is_equippable
 
     record = fresh_player_snapshot()
-    record["inventory"] = [build_item_entity(item_by_name(name)) for name in STARTING_KIT]
+    record["inventory"] = [build_item_entity(item_definition(name), rng=rng) for name in STARTING_KIT]
     for item in filter(is_equippable, record["inventory"]):
         record["loadout"].equip(item)
     return record

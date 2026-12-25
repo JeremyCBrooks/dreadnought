@@ -309,9 +309,9 @@ class TestStartingKit:
         assert second.saved_player["inventory"]
 
     def test_it_is_nothing_that_can_only_be_found_further_out(self):
-        from data.items import STARTING_KIT
+        from data.items import STARTING_KIT, item_definition
 
-        assert all(item_by_name(name).min_depth == 0 for name in STARTING_KIT)
+        assert all(item_definition(name).min_depth == 0 for name in STARTING_KIT)
 
 
 class TestBoardingCrews:

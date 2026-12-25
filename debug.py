@@ -1,7 +1,12 @@
-"""Debug configuration flags for development. Toggle these to alter game behavior."""
+"""Flags that alter game behavior, set from a profile: cheats for development, the real game in production.
+
+``DREADNOUGHT_ENV`` picks the profile ("dev" if unset); the Dockerfile sets it to "prod".
+"""
 
 from __future__ import annotations
 
+import os
+from dataclasses import dataclass
 from typing import TYPE_CHECKING
 
 if TYPE_CHECKING:
@@ -11,22 +16,54 @@ if TYPE_CHECKING:
     from engine.game_state import Engine
     from game.entity import Entity
 
-GOD_MODE: bool = True  # Player takes no damage from any source
-DISABLE_OXYGEN: bool = False  # Suit O2 pools never deplete
-DISABLE_HAZARDS: bool = False  # Interactable hazards don't trigger
-DISABLE_ENEMY_AI: bool = False  # Enemies skip their turns
-ONE_HIT_KILL: bool = False  # Player attacks always kill
-VISIBLE_ALL: bool = False  # All tiles visible, lit, and explored
-MAX_NAV_UNITS: int | None = 1  # Override Ship.MAX_NAV_UNITS (None = use default 6)
 
-# Debug starting inventory - list of (category, name) tuples.
-# category is "scanner", "item", etc. matching data module categories.
-# Set to empty list to disable.
-START_INVENTORY: list[tuple[str, str]] = [
-    ("scanner", "Basic Scanner"),
-    ("scanner", "Advanced Scanner"),
-    ("scanner", "Military Scanner"),
-]
+@dataclass(frozen=True, slots=True)
+class Profile:
+    """One set of flags. The defaults cheat at nothing."""
+
+    god_mode: bool = False  # Player takes no damage from attacks, hazards or exposure
+    disable_oxygen: bool = False  # Suit O2 pools never deplete
+    disable_hazards: bool = False  # Interactable hazards don't trigger
+    disable_enemy_ai: bool = False  # Enemies skip their turns
+    one_hit_kill: bool = False  # Player attacks always kill
+    visible_all: bool = False  # All tiles visible, lit, and explored
+    max_nav_units: int | None = None  # Navigation units needed to find the Dreadnought (None = Ship's default)
+    # Extra cargo for a desktop run, on top of data.items.STARTING_KIT: (category, name) tuples,
+    # category being "scanner", "item", etc. matching data module categories.
+    start_inventory: tuple[tuple[str, str], ...] = ()
+
+
+PROFILES: dict[str, Profile] = {
+    "prod": Profile(max_nav_units=3),
+    "dev": Profile(
+        god_mode=True,
+        max_nav_units=1,
+        start_inventory=(
+            ("scanner", "Basic Scanner"),
+            ("scanner", "Advanced Scanner"),
+            ("scanner", "Military Scanner"),
+        ),
+    ),
+}
+
+
+def _active_profile() -> Profile:
+    name = os.environ.get("DREADNOUGHT_ENV", "dev")
+    if name not in PROFILES:
+        raise ValueError(f"DREADNOUGHT_ENV is {name!r}, but must be one of: {', '.join(PROFILES)}")
+    return PROFILES[name]
+
+
+_PROFILE = _active_profile()
+
+GOD_MODE: bool = _PROFILE.god_mode
+DISABLE_OXYGEN: bool = _PROFILE.disable_oxygen
+DISABLE_HAZARDS: bool = _PROFILE.disable_hazards
+DISABLE_ENEMY_AI: bool = _PROFILE.disable_enemy_ai
+ONE_HIT_KILL: bool = _PROFILE.one_hit_kill
+VISIBLE_ALL: bool = _PROFILE.visible_all
+MAX_NAV_UNITS: int | None = _PROFILE.max_nav_units
+START_INVENTORY: list[tuple[str, str]] = list(_PROFILE.start_inventory)
 
 _DEFAULT_START_INVENTORY: list[tuple[str, str]] = list(START_INVENTORY)
 

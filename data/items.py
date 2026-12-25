@@ -205,7 +205,7 @@ def item_by_name(name: str) -> ItemDef:
 MISSION_ITEM_TYPES: frozenset[str] = frozenset({"nav_unit", "dreadnought_core"})
 
 # What everyone sets out with, in their pack.
-STARTING_KIT: tuple[str, ...] = ("Bent Pipe", "Med-kit", "O2 Canister")
+STARTING_KIT: tuple[str, ...] = ("Bent Pipe", "Basic Scanner", "Med-kit", "O2 Canister")
 
 # What a trader gives (and asks) for each item, in credit.
 TRADE_VALUES: dict[str, int] = {

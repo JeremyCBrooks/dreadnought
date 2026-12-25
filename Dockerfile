@@ -21,6 +21,8 @@ RUN useradd -m appuser \
 USER appuser
 
 ENV PATH="/app/.venv/bin:$PATH"
+# The real game: no debug cheats (see debug.py).
+ENV DREADNOUGHT_ENV=prod
 
 EXPOSE 8000
 

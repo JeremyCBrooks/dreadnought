@@ -36,4 +36,4 @@ def start_run(engine: Engine, seed: int | None = None) -> None:
     engine.galaxy = Galaxy(seed=seed)
     engine.ship = Ship()
     engine.ship.generate_interior(engine.galaxy.seed)
-    engine.saved_player = starting_snapshot()
+    engine.saved_player = starting_snapshot(engine.rng("starting_kit"))

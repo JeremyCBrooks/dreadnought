@@ -16,6 +16,8 @@ uv pip install -e ".[dev]"
 .\.venv\Scripts\python.exe main.py
 ```
 
+This runs the `dev` profile, with debug cheats on. Set `DREADNOUGHT_ENV=prod` to play the real game, as the Docker image does; the profiles are in `debug.py`.
+
 ### Run tests
 
 ```powershell
@@ -26,7 +28,7 @@ uv pip install -e ".[dev]"
 
 **Title** → **Strategic** (star system - pick locations, navigate between systems) → **Briefing** (choose suit) → **Tactical** (dungeon: explore, fight, loot) → reach exit `>` → back to **Strategic**.
 
-Collect 6 navigation units from derelicts across the galaxy to reveal the Dreadnought's location. Board the Dreadnought, extract its reactor core, and return it to your home system to win. Your ship always knows the direction and distance of the nearest one. Once you are in its system the place is marked in the location list, and the system with a `!` on the galaxy map.
+Collect 3 navigation units from derelicts across the galaxy to reveal the Dreadnought's location. Board the Dreadnought, extract its reactor core, and return it to your home system to win. Your ship always knows the direction and distance of the nearest one. Once you are in its system the place is marked in the location list, and the system with a `!` on the galaxy map.
 
 ### What to expect out there
 
@@ -130,7 +132,7 @@ The whole curve is in `data/regions.py`.
 
 ```
 main.py                          Entry point
-debug.py                         Dev flags (god mode, visible all, etc.)
+debug.py                         Dev flags (god mode, visible all, etc.), by DREADNOUGHT_ENV profile
 data/
   enemies.py                     Enemy definitions (dataclasses + loot tables)
   items.py                       Item and scanner definitions (dataclasses)
