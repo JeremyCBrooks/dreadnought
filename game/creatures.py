@@ -65,7 +65,7 @@ def expected_danger(community: Community | None, depth: int) -> float:
 
 
 # Danger at which each rating begins, worst first.
-_THREAT_LEVELS: tuple[tuple[float, str], ...] = ((90, "EXTREME"), (50, "HIGH"), (20, "MODERATE"), (0, "LOW"))
+_THREAT_LEVELS: tuple[tuple[float, str], ...] = ((90, "EXTREME"), (30, "HIGH"), (20, "MODERATE"), (0, "LOW"))
 
 
 def threat_level(community: Community | None, depth: int) -> str:

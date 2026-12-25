@@ -108,7 +108,7 @@ def test_drift_marks_active_interdiction_resolved_on_source_system():
     engine.ship.fuel = 0  # force drift on next nav attempt
 
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
 
     # Drift carried us away.
     assert galaxy.current_system == "There"
@@ -124,6 +124,6 @@ def test_drift_does_not_create_interdiction_on_source_when_none_existed():
     engine.ship.fuel = 0
 
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
 
     assert galaxy.systems["Here"].interdiction is None

@@ -92,7 +92,7 @@ def test_adrift_when_zero_fuel():
     engine = _make_strategic_engine(galaxy)
     engine.ship.fuel = 0
     state.ev_key(engine, FakeEvent(_sym("TAB")))  # navigation focus
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     # Should have drifted to some neighbor (only one exists)
     assert galaxy.current_system == "OtherSystem"
     assert engine.ship.fuel == 0  # no fuel deducted
@@ -108,7 +108,7 @@ def test_adrift_jettisons_cargo():
     item2 = Entity(name="Data Core", char="d", color=(100, 100, 255))
     engine.ship.cargo = [item1, item2]
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     assert len(engine.ship.cargo) == 1  # one item jettisoned
     # All cargo-loss messages include the jettisoned item's name regardless of which
     # random message was chosen, so this assertion is deterministic.
@@ -124,7 +124,7 @@ def test_adrift_no_jettison_empty_cargo():
     engine.ship.fuel = 0
     engine.ship.cargo = []
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     assert galaxy.current_system == "OtherSystem"
     assert engine.ship.hull == 9  # hull damaged when drifting with no cargo
 
@@ -179,7 +179,7 @@ def test_adrift_prefers_unvisited_derelicts():
         engine.ship.fuel = 0
         random.seed(i)
         state.ev_key(engine, FakeEvent(_sym("TAB")))
-        state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+        state._drift(engine)
         counts[galaxy.current_system] += 1
 
     # Derelict should be chosen significantly more (weight 5 vs 1)
@@ -206,7 +206,7 @@ def test_adrift_messages():
     engine = _make_strategic_engine(galaxy)
     engine.ship.fuel = 0
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     texts = [m[0] for m in engine.message_log.messages]
     assert any("Engines dead" in t for t in texts)
     assert any("Drifting into" in t for t in texts)

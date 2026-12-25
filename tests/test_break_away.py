@@ -327,10 +327,10 @@ def test_losing_the_dreadnought_core_ends_the_game():
 # ---- Out-of-fuel drift is unchanged ----
 
 
-def test_drift_at_zero_fuel_still_tears_free_without_a_prompt():
+def test_drifting_tears_free_too():
     engine, strategic, interdiction = _interdicted_game(fuel=0)
 
-    _navigate_east(engine)
+    strategic._drift(engine)
 
     assert engine.current_state is strategic
     assert engine.galaxy.current_system == "There"

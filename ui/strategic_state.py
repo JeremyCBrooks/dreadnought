@@ -117,6 +117,8 @@ _COLUMN_GAP = "   "
 _STATUS_LABELS: dict[bool, str] = {True: "visited", False: "unvisited"}
 _SIGNAL_LABEL = "nav signal"
 
+DRIFT_HULL_DAMAGE = 1  # what drifting costs a ship with nothing in its hold to lose
+
 
 @dataclass(frozen=True)
 class HelmLayout:
@@ -288,7 +290,7 @@ class StrategicState(State):
                     dest_name = conn_map[direction]
                     cost = self.galaxy.travel_cost(dest_name)
                     # A hard-docked ship can only leave by tearing free, so ask
-                    # first. Drift (fuel=0 path) tears free unasked - see _drift().
+                    # first. Drifting, with an empty tank, asks its own question.
                     if engine.ship.fuel > 0 and engine.ship.fuel >= cost:
                         active = current_interdiction(engine)
                         if active is not None and not active.resolved:
@@ -300,7 +302,9 @@ class StrategicState(State):
                         refuel_from_hold(engine)
                     if not engine.ship.consume_fuel(cost):
                         if engine.ship.fuel == 0:
-                            self._drift(engine)
+                            from ui.adrift_state import AdriftState
+
+                            engine.push_state(AdriftState(self))
                         else:
                             engine.message_log.add_message("Not enough fuel.", _RED)
                         return True
@@ -362,6 +366,10 @@ class StrategicState(State):
             engine.message_log.add_message(f"You pick up a navigation signal from {location.name}.", INTERACT_SAFE)
         if not here and (hint := nav_unit_hint(engine)):
             engine.message_log.add_message(hint, NEUTRAL)
+        if engine.ship is not None and engine.ship.fuel == 0:
+            engine.message_log.add_message(
+                "The tank is empty. Look for a reactor core or fuel cells here, or you can only drift.", WARNING
+            )
         self.selected = 0
         if self._life_between_jumps(engine):
             return
@@ -462,7 +470,7 @@ class StrategicState(State):
             if self._jettison_cargo(engine, random):
                 return
         elif self._damage_hull(
-            engine, 1, _DRIFT_DAMAGE_MSGS, "Your ship broke apart drifting through the void.", random
+            engine, DRIFT_HULL_DAMAGE, _DRIFT_DAMAGE_MSGS, "Your ship broke apart drifting through the void.", random
         ):
             return
         engine.message_log.add_message(f"Drifting into {dest_name}...", _DRIFT)

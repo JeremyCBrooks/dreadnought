@@ -76,7 +76,7 @@ def test_drift_no_cargo_damages_hull():
     engine.ship.fuel = 0
     engine.ship.cargo = []
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     assert engine.ship.hull == 9
 
 
@@ -89,7 +89,7 @@ def test_drift_with_cargo_no_hull_damage():
     item = Entity(name="Fuel Cell", char="f", color=(255, 255, 0))
     engine.ship.cargo = [item]
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     assert engine.ship.hull == 10
 
 
@@ -102,7 +102,7 @@ def test_drift_hull_zero_game_over():
     engine.ship.hull = 1
     engine.ship.cargo = []
     state.ev_key(engine, FakeEvent(_sym("TAB")))
-    state.ev_key(engine, FakeEvent(_sym("RIGHT")))
+    state._drift(engine)
     assert engine.ship.hull == 0
     assert engine._switched_state is not None
     assert engine._switched_state.title == "SHIP DESTROYED"

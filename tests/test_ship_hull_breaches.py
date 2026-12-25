@@ -288,7 +288,7 @@ def test_drift_damage_opens_a_breach():
     engine, strategic = new_game(seed=SHIP_SEED)
     _strand(engine)
 
-    _navigate_anywhere(engine, strategic)
+    strategic._drift(engine)
 
     assert engine.ship.hull == 9
     assert len(engine.ship.hull_breach_positions()) == 1
