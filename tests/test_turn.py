@@ -14,11 +14,11 @@ def test_a_survivable_turn_returns_none_and_ticks_the_counter():
     assert engine.player.fighter.hp == 7
 
 
-def test_death_by_enemy_reports_overwhelmed():
+def test_death_by_enemy_names_it():
     engine = make_engine()
     engine.game_map.entities.append(make_creature(x=6, y=5, power=50, ai_state="hunting"))
 
-    assert advance_turn(engine) == "Overwhelmed by hostiles."
+    assert advance_turn(engine) == "Killed by a Drone."
     assert engine.message_log.messages[-1][0] == "You died."
 
 
@@ -44,9 +44,9 @@ def test_drifting_into_a_hull_is_fatal():
 
 def test_active_dot_effect_death_reports_the_environment_before_enemies_act():
     engine = make_engine()
-    engine.active_effects.append({"type": "radiation", "dot": 99, "remaining": 2})
+    engine.active_effects.append({"type": "radiation", "dot": 99, "remaining": 2, "source": "Crate"})
     enemy = make_creature(x=8, y=8, ai_state="wandering")
     engine.game_map.entities.append(enemy)
 
-    assert advance_turn(engine) == "Succumbed to the environment."
+    assert advance_turn(engine) == "Died of radiation sickness, caught from a Crate."
     assert (enemy.x, enemy.y) == (8, 8)

@@ -49,6 +49,12 @@ class Suit:
         self._drain_ticks[hazard_type] = ticks
         return True
 
+    def turns_left(self, hazard_type: str) -> int:
+        """How many more turns the suit can absorb *hazard_type*."""
+        if not self.has_protection(hazard_type):
+            return 0
+        return self.current_pools[hazard_type] * self.DRAIN_INTERVAL - self._drain_ticks.get(hazard_type, 0)
+
     def refill_pools(self) -> None:
         """Reset all pools to max (e.g. when starting a tactical session)."""
         self.current_pools = dict(self.resistances)

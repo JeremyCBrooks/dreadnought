@@ -51,7 +51,7 @@ def test_structural_hazard_deals_damage():
 
 def test_dot_tick_countdown():
     engine = _make_engine()
-    engine.active_effects = [{"type": "radiation", "dot": 1, "remaining": 3}]
+    engine.active_effects = [{"type": "radiation", "dot": 1, "remaining": 3, "source": "Crate"}]
     apply_dot_effects(engine)
     assert len(engine.active_effects) == 1
     assert engine.active_effects[0]["remaining"] == 2

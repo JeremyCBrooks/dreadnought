@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from functools import partial
 from typing import TYPE_CHECKING
 
 from game.environment import (
@@ -10,6 +11,7 @@ from game.environment import (
     process_decompression_step,
     trigger_decompression,
 )
+from game.epitaph import epitaph, hurt_player, kill_player
 from game.hazards import apply_dot_effects
 
 if TYPE_CHECKING:
@@ -20,9 +22,11 @@ _RED = (255, 0, 0)
 _GREY = (200, 200, 200)
 _VOID = (180, 100, 255)
 
+_DECOMPRESSED = "Crushed by explosive decompression"
+
 
 def advance_turn(engine: Engine) -> str | None:
-    """Advance the world one tick. Returns the cause if the player died during it, else None."""
+    """Advance the world one tick. Returns the player's epitaph if they died during it, else None."""
     engine.turn_counter += 1
     game_map = engine.game_map
     game_map.invalidate_entity_index()
@@ -31,15 +35,15 @@ def advance_turn(engine: Engine) -> str | None:
     apply_environment_tick(engine)
     apply_dot_effects(engine)
     if engine.player.fighter.hp <= 0:
-        return "Succumbed to the environment."
+        return epitaph(engine)
 
     _process_decompression(engine)
     if engine.player.fighter.hp <= 0:
-        return "Crushed by explosive decompression."
+        return epitaph(engine)
 
-    cause = _drift_player(engine)
-    if cause is not None:
-        return cause
+    _drift_player(engine)
+    if engine.player.fighter.hp <= 0:
+        return epitaph(engine)
     _drift_others(engine)
 
     game_map.invalidate_entity_index()
@@ -47,7 +51,7 @@ def advance_turn(engine: Engine) -> str | None:
 
     if engine.player.fighter.hp <= 0:
         engine.message_log.add_message("You died.", _RED)
-        return "Overwhelmed by hostiles."
+        return epitaph(engine)
     return None
 
 
@@ -81,7 +85,8 @@ def _process_decompression(engine: Engine) -> None:
     if pull_dirs:
         for entity in list(game_map.entities):
             if entity.decompression_moves > 0:
-                process_decompression_step(game_map, entity, pull_dirs)
+                hurt = partial(hurt_player, engine, cause=_DECOMPRESSED) if entity is engine.player else None
+                process_decompression_step(game_map, entity, pull_dirs, hurt)
         if not any(e.decompression_moves > 0 for e in game_map.entities):
             game_map.pull_directions = None
 
@@ -102,25 +107,24 @@ def _is_space(engine: Engine, x: int, y: int) -> bool:
     return engine.game_map.tiles["tile_id"][x, y] == int(tile_types.space["tile_id"])
 
 
-def _drift_player(engine: Engine) -> str | None:
-    """Carry a drifting player one tile. Returns the death cause if the drift ends them."""
+def _drift_player(engine: Engine) -> None:
+    """Carry a drifting player one tile, which may be the end of them."""
     player = engine.player
     if not player.drifting:
-        return None
+        return
     dx, dy = player.drift_direction
     nx, ny = player.x + dx, player.y + dy
     if not engine.game_map.in_bounds(nx, ny):
         engine.message_log.add_message("You drift beyond reach... lost to the void.", _RED)
-        player.fighter.hp = 0
-        return "Lost to the void."
+        kill_player(engine, "Lost to the void")
+        return
     # Only space tiles are passable while drifting
     if not _is_space(engine, nx, ny):
         engine.message_log.add_message("You slam into the hull. The impact is fatal.", _RED)
-        player.fighter.hp = 0
-        return "Slammed into the hull."
+        kill_player(engine, "Slammed into the hull")
+        return
     player.x, player.y = nx, ny
     engine.message_log.add_message("You drift further into space...", _VOID)
-    return None
 
 
 def _drift_others(engine: Engine) -> None:

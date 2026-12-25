@@ -11,6 +11,9 @@ from data.colors import (
     HAZARD_RADIATION,
     HAZARD_STRUCTURAL,
 )
+from data.hazards import HAZARD_EPITAPHS
+from game.epitaph import hurt_player
+from game.helpers import with_article
 from game.loadout import has_usable_durability, recalc_melee_power
 
 if TYPE_CHECKING:
@@ -69,7 +72,8 @@ def trigger_hazard(engine: Engine, hazard: dict, source_name: str) -> None:
     player = engine.player
 
     if not debug.GOD_MODE:
-        apply_hp_damage(player.fighter, damage)
+        cause = HAZARD_EPITAPHS.get(htype, "Killed by {source}")
+        hurt_player(engine, damage, cause.format(source=with_article(source_name)))
 
     # Data-driven equipment damage (any hazard type can opt in)
     if hazard.get("equipment_damage", False):
@@ -95,7 +99,7 @@ def trigger_hazard(engine: Engine, hazard: dict, source_name: str) -> None:
     dot = hazard.get("dot", 0)
     duration = hazard.get("duration", 0)
     if dot > 0 and duration != 0:
-        engine.active_effects.append({"type": htype, "dot": dot, "remaining": duration})
+        engine.active_effects.append({"type": htype, "dot": dot, "remaining": duration, "source": source_name})
 
 
 def apply_dot_effects(engine: Engine) -> None:
@@ -109,7 +113,8 @@ def apply_dot_effects(engine: Engine) -> None:
     surviving: list[dict] = []
     for effect in engine.active_effects:
         if not debug.GOD_MODE:
-            apply_hp_damage(engine.player.fighter, effect["dot"])
+            source = with_article(effect["source"])
+            hurt_player(engine, effect["dot"], f"Died of {effect['type']} sickness, caught from {source}")
         engine.message_log.add_message(f"{effect['type'].title()} damage!", HAZARD_RADIATION)
         if effect["remaining"] == -1:
             surviving.append(effect)

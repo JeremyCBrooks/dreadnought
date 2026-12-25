@@ -58,6 +58,11 @@ def remove_entities_at_indices(pristine: list[Entity], indices: list[int], game_
     game_map.invalidate_entity_index()
 
 
+def with_article(name: str) -> str:
+    """*name* with "a" or "an" before it."""
+    return f"{'an' if name[:1].lower() in 'aeiou' else 'a'} {name}"
+
+
 def get_equipped_ranged_weapon(entity: Entity) -> Entity | None:
     """Return a usable ranged weapon with ammo.
 

@@ -85,6 +85,8 @@ class Engine:
         self.environment: dict[str, int] | None = None
         self.suit: Suit | None = None
         self.active_effects: list[dict] = []
+        # What killed the player, once something has (see game.epitaph).
+        self.killed_by: str | None = None
         self.ship: Ship | None = None
         # Persist player stats between areas
         self.saved_player: dict | None = None

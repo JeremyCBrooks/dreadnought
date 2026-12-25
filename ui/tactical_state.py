@@ -602,7 +602,9 @@ class TacticalState(State):
             return
 
         if engine.player.fighter.hp <= 0:
-            self._handle_player_death(engine, "Killed in action.")
+            from game.epitaph import epitaph
+
+            self._handle_player_death(engine, epitaph(engine))
             return
 
         position = (engine.player.x, engine.player.y)

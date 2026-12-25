@@ -2,17 +2,21 @@
 
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import TYPE_CHECKING
 
 import numpy as np
 
 from data.colors import HAZARD_ENV_DAMAGE, NEUTRAL
+from game.epitaph import hurt_player
 from game.hazards import apply_hp_damage
+from game.helpers import with_article
 from world.grid import bfs, walkable
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
     from game.entity import Entity
+    from game.suit import Suit
     from world.game_map import GameMap
 
 # Environment types that modify gameplay but don't deal damage per tick.
@@ -173,11 +177,23 @@ def process_decompression_step(
     game_map: GameMap,
     entity: Entity,
     pull_directions: dict[tuple[int, int], tuple[int, int]],
+    hurt: Callable[[int], None] | None = None,
 ) -> None:
-    """Move *entity* up to DECOMPRESSION_TILES_PER_STEP tiles toward breach."""
+    """Move *entity* up to DECOMPRESSION_TILES_PER_STEP tiles toward breach.
+
+    Being slammed into something costs 1 HP per move it had left, taken with
+    *hurt* if given (the player's losses are accounted for: see game.epitaph).
+    """
     from world import tile_types
 
     space_tid = int(tile_types.space["tile_id"])
+
+    def slam() -> None:
+        if hurt is not None:
+            hurt(entity.decompression_moves)
+        elif entity.fighter:
+            apply_hp_damage(entity.fighter, entity.decompression_moves)
+        entity.decompression_moves = 0
 
     for _ in range(DECOMPRESSION_TILES_PER_STEP):
         if entity.decompression_moves <= 0:
@@ -203,10 +219,7 @@ def process_decompression_step(
 
         # Check bounds first
         if not game_map.in_bounds(nx, ny):
-            # Impact: 1 HP per remaining move
-            if entity.fighter:
-                apply_hp_damage(entity.fighter, entity.decompression_moves)
-            entity.decompression_moves = 0
+            slam()
             break
 
         # Allow decompression to blow entity into space
@@ -236,18 +249,13 @@ def process_decompression_step(
                     slid = True
                     break
             if not slid:
-                # Impact: 1 HP per remaining move
-                if entity.fighter:
-                    apply_hp_damage(entity.fighter, entity.decompression_moves)
-                entity.decompression_moves = 0
+                slam()
             continue
 
         # Check for blocking entity
         blocker = game_map.get_blocking_entity(nx, ny)
         if blocker and blocker is not entity:
-            if entity.fighter:
-                apply_hp_damage(entity.fighter, entity.decompression_moves)
-            entity.decompression_moves = 0
+            slam()
             break
 
         # Move
@@ -276,6 +284,15 @@ def _affects_tile(
         return bool(overlay[x, y])
     # Spatial hazards require an overlay; no overlay = no effect.
     return hazard_type not in SPATIAL_HAZARDS
+
+
+def _exposure(hazard_type: str, suit: Suit) -> str:
+    """The cause of a death from *hazard_type*, pointing out a suit that was never any use against it."""
+    cause = "Suffocated in the vacuum" if hazard_type == "vacuum" else f"Killed by the {hazard_type.replace('_', ' ')}"
+    if hazard_type in suit.resistances:
+        return cause
+    lacks = "carries no oxygen" if hazard_type == "vacuum" else "is no protection"
+    return f"{cause} in {with_article(suit.name)}, which {lacks}"
 
 
 def apply_environment_tick(engine: Engine) -> None:
@@ -314,7 +331,7 @@ def apply_environment_tick(engine: Engine) -> None:
         # No resistance or pool depleted: deal 1 HP per turn
         if debug.GOD_MODE:
             continue
-        apply_hp_damage(engine.player.fighter, 1)
+        hurt_player(engine, 1, _exposure(hazard_type, suit))
         engine.message_log.add_message(
             f"WARNING: {hazard_type.replace('_', ' ').title()}! Taking damage!",
             HAZARD_ENV_DAMAGE,

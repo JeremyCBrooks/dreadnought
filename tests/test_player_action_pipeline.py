@@ -38,7 +38,7 @@ def _mission_off_the_exit():
     return engine, state
 
 
-def test_hazard_death_through_the_direction_prompt_is_killed_in_action():
+def test_hazard_death_through_the_direction_prompt_names_the_crate():
     engine, state = _mission_off_the_exit()
     dx, dy = free_step_from(engine, engine.player.x, engine.player.y)
     engine.game_map.entities.append(_lethal_crate(engine.player.x + dx, engine.player.y + dy))
@@ -48,7 +48,7 @@ def test_hazard_death_through_the_direction_prompt_is_killed_in_action():
 
     state.ev_key(engine, FakeEvent(key_for((dx, dy))))
 
-    assert state._death_cause == "Killed in action."
+    assert state._death_cause == "Blown up by a Crate."
     assert engine.turn_counter == turn_before
 
 
@@ -61,7 +61,7 @@ def test_hazard_death_through_the_single_target_shortcut_matches():
 
     state.ev_key(engine, FakeEvent(K.E))
 
-    assert state._death_cause == "Killed in action."
+    assert state._death_cause == "Blown up by a Crate."
 
 
 def test_scan_chosen_from_the_scanner_prompt_costs_one_turn():

@@ -43,9 +43,16 @@ def _calc_damage(engine: Engine, attacker: Entity, target: Entity, base_power: i
     return damage
 
 
-def _apply_damage_and_death(engine: Engine, attacker: Entity, target: Entity, damage: int) -> None:
-    """Apply damage to target and handle death/removal."""
-    target.fighter.hp = max(0, target.fighter.hp - damage)
+def _apply_damage_and_death(
+    engine: Engine, attacker: Entity, target: Entity, damage: int, weapon: Entity | None = None
+) -> None:
+    """Apply damage to target and handle death/removal. *weapon* is the gun it was shot with, if any."""
+    if target is engine.player:
+        from game.epitaph import hurt_player, slain_by
+
+        hurt_player(engine, damage, slain_by(attacker, weapon))
+    else:
+        target.fighter.hp = max(0, target.fighter.hp - damage)
     if attacker is engine.player and target.ai is not None:
         from game.creatures import alarm_defenders
 
@@ -507,7 +514,7 @@ class RangedAction(Action):
         damage = _calc_damage(engine, entity, self.target, weapon.item["value"])
         _attack_message(engine, entity, self.target, "shoot", "shoots", damage, PLAYER_RANGED, ENEMY_RANGED)
 
-        _apply_damage_and_death(engine, entity, self.target, damage)
+        _apply_damage_and_death(engine, entity, self.target, damage, weapon)
         return 1
 
 

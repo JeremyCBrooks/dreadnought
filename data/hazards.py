@@ -20,6 +20,15 @@ HAZARDS: list[HazardDef] = [
     HazardDef(type="structural", damage=2, equipment_damage=False, dot=0, duration=0),
 ]
 
+# How each kills, for the death screen. "{source}" is what it came from.
+HAZARD_EPITAPHS: dict[str, str] = {
+    "electric": "Electrocuted by {source}",
+    "radiation": "Irradiated by {source}",
+    "explosive": "Blown up by {source}",
+    "gas": "Poisoned by toxic gas from {source}",
+    "structural": "Crushed by the collapse of {source}",
+}
+
 HAZARD_BY_TYPE: dict[str, HazardDef] = {h.type: h for h in HAZARDS}
 
 assert len(HAZARD_BY_TYPE) == len(HAZARDS), "Duplicate hazard type detected"

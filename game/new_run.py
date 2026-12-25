@@ -18,6 +18,7 @@ def clear_run(engine: Engine) -> None:
     engine.mission_loadout = []
     engine.area_cache.clear()
     engine.active_effects.clear()
+    engine.killed_by = None
     engine.suit = None
     engine.environment = None
     engine.screen_request = None
