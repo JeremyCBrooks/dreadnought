@@ -1,5 +1,9 @@
 .venv/
-.git/
+# Of the repository, only what names the commit being built (see build_info.py).
+.git/*
+!.git/HEAD
+!.git/packed-refs
+!.git/refs/heads
 __pycache__/
 *.pyc
 *.pyo

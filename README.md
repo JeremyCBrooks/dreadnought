@@ -132,6 +132,7 @@ The whole curve is in `data/regions.py`.
 
 ```
 main.py                          Entry point
+build_info.py                    Which commit this copy was built from
 debug.py                         Dev flags (god mode, visible all, etc.), by DREADNOUGHT_ENV profile
 data/
   enemies.py                     Enemy definitions (dataclasses + loot tables)

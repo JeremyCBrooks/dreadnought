@@ -15,11 +15,12 @@
     #seed-bar span { color: #666; user-select: all; }
     #seed-copy { background: none; border: 1px solid #333; color: #555; font-family: monospace; font-size: 10px; padding: 1px 5px; cursor: pointer; margin-left: 6px; }
     #seed-copy:hover { color: #888; border-color: #555; }
+    #version { color: #555; font-family: monospace; font-size: 0.75rem; }
   </style>
 </head>
 <body>
   <div id="top-bar">
-    <span>Dreadnought</span>
+    <span>Dreadnought <span id="version"></span></span>
     <a href="/portal.html">← Portal</a>
   </div>
   <canvas id="game"></canvas>
@@ -30,5 +31,6 @@
     window.WATCH_USERNAME = null;
   </script>
   <script src="game.js"></script>
+  <script src="version.js"></script>
 </body>
 </html>

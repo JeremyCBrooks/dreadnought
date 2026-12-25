@@ -6,12 +6,13 @@ import asyncio
 import json
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 from slowapi import _rate_limit_exceeded_handler
 from slowapi.errors import RateLimitExceeded
 
+import build_info
 from engine.game_state import QuitToPortal
 from web import db, game_manager
 from web.auth import _cookies_secure, limiter
@@ -95,6 +96,13 @@ async def serve_tileset() -> FileResponse:
 @app.get("/health")
 async def health() -> dict[str, str]:
     return {"status": "ok"}
+
+
+@app.get("/version")
+async def version(response: Response) -> dict[str, str | None]:
+    """Which commit this server was built from."""
+    response.headers["Cache-Control"] = "no-store"
+    return {"commit": build_info.commit(), "label": build_info.label()}
 
 
 # ── Player WebSocket ──────────────────────────────────────────────────────────

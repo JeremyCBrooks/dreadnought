@@ -228,12 +228,14 @@
       #layout { flex-direction: column; }
       #chat-sidebar { width: auto; max-height: 50vh; position: static; top: auto; left: auto; bottom: auto; margin-bottom: 1rem; }
     }
+    #version { color: #7f8fa8; font-family: monospace; font-size: 0.75rem; }
   </style>
 </head>
 <body>
   <header>
     <h1>Dreadnought</h1>
     <div class="user-bar">
+      <span id="version"></span>
       <span id="username-display"></span>
       <button onclick="logout()">Logout</button>
     </div>
@@ -355,5 +357,6 @@
     document.head.appendChild(styleEl);
   }());
   </script>
+  <script src="version.js"></script>
 </body>
 </html>

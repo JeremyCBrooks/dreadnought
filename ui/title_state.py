@@ -47,6 +47,8 @@ class TitleState(State):
         return True
 
     def on_render(self, console: Any, engine: Engine) -> None:
+        import build_info
+
         w = engine.CONSOLE_WIDTH
         cy = engine.CONSOLE_HEIGHT // 2
 
@@ -55,3 +57,5 @@ class TitleState(State):
         console.print(x=_center_x(w, _TAGLINE), y=cy - 4, string=_TAGLINE, fg=_TAGLINE_COLOR)
         console.print(x=_center_x(w, _PROMPT), y=cy + 2, string=_PROMPT, fg=DARK_GRAY)
         console.print(x=_center_x(w, _QUIT_HINT), y=cy + 4, string=_QUIT_HINT, fg=_QUIT_HINT_COLOR)
+        build = build_info.label()
+        console.print(x=_center_x(w, build), y=engine.CONSOLE_HEIGHT - 2, string=build, fg=_QUIT_HINT_COLOR)

@@ -23,6 +23,9 @@ USER appuser
 ENV PATH="/app/.venv/bin:$PATH"
 # The real game: no debug cheats (see debug.py).
 ENV DREADNOUGHT_ENV=prod
+# The commit being built, if .git is not there to tell (see build_info.py).
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=$GIT_COMMIT
 
 EXPOSE 8000
 
