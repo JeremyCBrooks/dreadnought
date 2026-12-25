@@ -25,8 +25,9 @@ def bfs(
     passable: Callable[[int, int], bool],
     *,
     max_distance: int | None = None,
+    steps: Iterable[Pos] = CARDINALS,
 ) -> tuple[dict[Pos, int], dict[Pos, Pos | None]]:
-    """4-connected breadth-first search from *sources* through *passable* tiles.
+    """Breadth-first search from *sources* through *passable* tiles, moving by *steps*.
 
     Returns ``(distance, parent)``. Sources are always included, at distance 0
     with parent ``None``, whether or not they are passable themselves.
@@ -42,14 +43,14 @@ def bfs(
 
     while queue:
         current = queue.popleft()
-        steps = distance[current]
-        if max_distance is not None and steps >= max_distance:
+        travelled = distance[current]
+        if max_distance is not None and travelled >= max_distance:
             continue
-        for dx, dy in CARDINALS:
+        for dx, dy in steps:
             neighbour = (current[0] + dx, current[1] + dy)
             if neighbour in distance or not passable(*neighbour):
                 continue
-            distance[neighbour] = steps + 1
+            distance[neighbour] = travelled + 1
             parent[neighbour] = current
             queue.append(neighbour)
     return distance, parent
@@ -74,11 +75,11 @@ def walkable(game_map: GameMap) -> Callable[[int, int], bool]:
     return lambda x, y: game_map.in_bounds(x, y) and bool(tiles[x, y])
 
 
-def flood_fill_walkable(game_map: GameMap, sources: list[Pos]) -> np.ndarray:
+def flood_fill_walkable(game_map: GameMap, sources: list[Pos], *, steps: Iterable[Pos] = CARDINALS) -> np.ndarray:
     """Bool array (width, height) of tiles reachable from in-bounds *sources* over walkable tiles."""
     result = np.full((game_map.width, game_map.height), fill_value=False, order="F")
     starts = [s for s in sources if game_map.in_bounds(*s)]
-    distance, _ = bfs(starts, walkable(game_map))
+    distance, _ = bfs(starts, walkable(game_map), steps=steps)
     for x, y in distance:
         result[x, y] = True
     return result

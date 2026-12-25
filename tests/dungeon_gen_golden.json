@@ -40,44 +40,44 @@
     "entities": "f3e79fec09513fbc"
   },
   "asteroid-1": {
-    "structure": "bb7e2e1a0e513399",
-    "tiles": "b22c7a316631559f",
+    "structure": "644da909437ad00e",
+    "tiles": "a6918708197bb103",
     "rooms": "5506a3945dd1a7aa",
     "map": "0d0abd0b4f151862",
     "lights": "0582b69ac81cd427",
     "entities": "ebed039bc9ec743c"
   },
   "asteroid-2": {
-    "structure": "183c3eb0741c80cf",
-    "tiles": "94ebf1648710efc3",
+    "structure": "23959a7f8a792fb5",
+    "tiles": "63a58adb2d384d3e",
     "rooms": "a6f738435543183a",
     "map": "0d0abd0b4f151862",
     "lights": "55a23271afd0bd77",
     "entities": "a4807c375a7d0cb1"
   },
   "asteroid-3": {
-    "structure": "cce6223348306905",
-    "tiles": "6d51eeebb4ecabcb",
+    "structure": "149cbe0e183b2ef5",
+    "tiles": "67e35f2ae7aceb16",
     "rooms": "4fd8723e40350f5c",
     "map": "df8372e43065cb66",
     "lights": "b2b97c18faa7267d",
     "entities": "6061eb668302ff19"
   },
   "asteroid-4": {
-    "structure": "3461b80c415beaf6",
-    "tiles": "e03e9577bd15f17d",
+    "structure": "ba92ff00e895be05",
+    "tiles": "0764c567c72f874d",
     "rooms": "f3c2d7be59a9982a",
     "map": "bcb752d411bd5e0b",
     "lights": "4a84a229c4b5a419",
     "entities": "fa632d66f0089bc8"
   },
   "asteroid-5": {
-    "structure": "a0ef7823a683a71c",
-    "tiles": "ee62945622b216bd",
+    "structure": "dc56f3e7c5f37f37",
+    "tiles": "640c3dae13790507",
     "rooms": "39e95eca57da4f32",
-    "map": "5058cc14d5d63717",
+    "map": "2df7b977f3e0af93",
     "lights": "952b10d74237862f",
-    "entities": "826f63d8ddd8e342"
+    "entities": "1fd754a2af9449fe"
   },
   "starbase-1": {
     "structure": "0d24f095b1b9115c",
@@ -224,8 +224,8 @@
     "entities": "96ec34d5620937ce"
   },
   "asteroid-three_items": {
-    "structure": "4058e1ee2660c095",
-    "tiles": "7ee1578d0b9d67ac",
+    "structure": "66595748a213a24a",
+    "tiles": "1f46f166e95cebd5",
     "rooms": "c801285f89e11d04",
     "map": "ff303e70bb29b578",
     "lights": "ac649da88a6ded16",

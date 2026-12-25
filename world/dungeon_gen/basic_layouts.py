@@ -10,6 +10,7 @@ from world.dungeon_gen.corridors import _carve_winding_tunnel, _connect_l_corrid
 from world.dungeon_gen.rooms import RectRoom, _pick_room_spec, _required_specs, _roll_room
 from world.dungeon_gen.windows import _place_building_windows, _place_exterior_windows
 from world.game_map import GameMap
+from world.grid import NEIGHBOURS_8, flood_fill_walkable
 from world.loc_profiles import LocationProfile
 
 # Room light per room label: add_light_source keyword arguments.
@@ -37,6 +38,12 @@ def _place_room_lights(game_map: GameMap, rooms: list[RectRoom], lights: RoomLig
             game_map.add_light_source(*room.center, **light)
 
 
+def _fill_pockets(game_map: GameMap, start: tuple[int, int], wall_tile: np.ndarray) -> None:
+    """Turn back into rock any floor that can't be walked to from *start*."""
+    reachable = flood_fill_walkable(game_map, [start], steps=NEIGHBOURS_8)
+    game_map.tiles[game_map.tiles["walkable"] & ~reachable] = wall_tile
+
+
 def _generate_organic(
     game_map: GameMap,
     rng: random.Random,
@@ -60,9 +67,11 @@ def _generate_organic(
             continue
 
         # Carve interior
+        dug_before = game_map.tiles["walkable"].copy()
         game_map.tiles[room.inner] = floor_tile
 
-        # Nibble 15-30% of edge floor tiles for irregular shape
+        # Nibble 15-30% of edge floor tiles for irregular shape, but never
+        # an older tunnel running through here: that would wall it off.
         inner_xs = range(room.x1 + 1, room.x2)
         inner_ys = range(room.y1 + 1, room.y2)
         edge_tiles = []
@@ -75,7 +84,7 @@ def _generate_organic(
         nibble_count = int(len(edge_tiles) * rng.uniform(0.15, 0.30))
         rng.shuffle(edge_tiles)
         for ex, ey in edge_tiles[:nibble_count]:
-            if game_map.in_bounds(ex, ey):
+            if game_map.in_bounds(ex, ey) and not dug_before[ex, ey] and (ex, ey) != room.center:
                 game_map.tiles[ex, ey] = wall_tile
 
         # Connect to previous room with winding tunnel
@@ -87,6 +96,8 @@ def _generate_organic(
         rooms.append(room)
         label_counts[spec.label] = label_counts.get(spec.label, 0) + 1
 
+    if rooms:
+        _fill_pockets(game_map, rooms[0].center, wall_tile)
     _place_room_lights(game_map, rooms, _CAVERN_LIGHTS)
 
     return rooms

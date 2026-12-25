@@ -14,6 +14,7 @@ from game.entity import Entity
 from game.factories import build_enemy, build_item_entity
 from world.dungeon_gen.rooms import RectRoom, _near_exit, _random_room_pos, _room_wall_positions
 from world.game_map import GameMap
+from world.grid import NEIGHBOURS_8, walkable
 
 MAX_ENEMIES_PER_ROOM = 3
 MAX_ENEMIES_PER_LEVEL = 12
@@ -216,11 +217,14 @@ def _spawn_interactables(
         is_wall = defn.placement == "wall"
 
         if is_wall:
+            standable = walkable(game_map)
             candidates = [
                 (wx, wy)
                 for wx, wy in _room_wall_positions(room)
                 if game_map.in_bounds(wx, wy)
-                and not game_map.tiles["walkable"][wx, wy]
+                and not standable(wx, wy)
+                # A rough cavern wall can be thick: it must be within reach of somewhere to stand.
+                and any(standable(wx + dx, wy + dy) for dx, dy in NEIGHBOURS_8)
                 and not game_map.get_non_blocking_entity_at(wx, wy)
                 and not _near_exit(wx, wy, exit_pos)
             ]
