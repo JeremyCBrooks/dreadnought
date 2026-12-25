@@ -259,19 +259,6 @@ def test_breaches_survive_a_save_and_load():
         assert _tid(loaded.ship.game_map.tiles[x, y]) == _tid(tile_types.hull_breach)
 
 
-def test_a_save_from_before_breaches_existed_gets_one_per_missing_hull_point():
-    engine, _ = new_game(seed=SHIP_SEED)
-    engine.ship.hull = 6
-    data = engine_to_dict(engine)
-    del data["ship"]["hull_breaches"]
-
-    loaded = Engine()
-    dict_to_engine(data, loaded)
-
-    assert loaded.ship.hull == 6
-    assert len(loaded.ship.hull_breach_positions()) == 4
-
-
 def test_an_undamaged_ship_loads_without_breaches():
     engine, _ = new_game(seed=SHIP_SEED)
 

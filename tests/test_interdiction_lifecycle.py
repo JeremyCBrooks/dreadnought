@@ -4,7 +4,7 @@ start_interdiction generates a full pirate ship, composes it with the
 player ship, and replaces engine.ship.game_map with the composite.
 1-4 pirate variants spawn inside the pirate ship.
 
-_enter_ship integration: queued interdictions get started on first entry;
+_enter_ship integration: the docked pirates are aboard on entry;
 re-entries don't re-spawn; pirates are stripped on exit and re-attached
 on re-entry; resolved interdictions cause the original ship map to be restored.
 """
@@ -14,9 +14,15 @@ from __future__ import annotations
 import random
 from unittest.mock import patch
 
-from game.interdiction import Interdiction, detach_pirates, restore_original_ship_map, start_interdiction
+from game.interdiction import (
+    Interdiction,
+    detach_pirates,
+    docking_alert,
+    restore_original_ship_map,
+    start_interdiction,
+)
 from game.ship import Ship
-from tests.conftest import make_engine
+from tests.conftest import dock_pirates, make_engine
 from world.dungeon_gen import generate_player_ship
 
 
@@ -177,32 +183,21 @@ def _enter_ship(engine):
     return state
 
 
-def test_enter_ship_starts_queued_interdiction():
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
-    _enter_ship(engine)
-    # Either started successfully or was resolved silently (no compatible airlock).
-    assert interdiction.started or interdiction.resolved
-
-
 def test_enter_ship_attaches_pirates_to_composite_map():
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
+    engine = _make_ship_engine_with_galaxy()
+    interdiction = dock_pirates(engine)
     _enter_ship(engine)
-    if not interdiction.started:
-        return  # silent abort path covered elsewhere
     for p in interdiction.pirate_entities:
         assert p in engine.game_map.entities, "pirate not in composite game_map"
 
 
 def test_enter_ship_swaps_to_composite_map():
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
+    engine = _make_ship_engine_with_galaxy()
     original_map = engine.ship.game_map
+    interdiction = dock_pirates(engine)
     _enter_ship(engine)
-    if interdiction.started:
-        assert engine.ship.game_map is interdiction.composite_map
-        assert engine.ship.game_map is not original_map
+    assert engine.ship.game_map is interdiction.composite_map
+    assert engine.ship.game_map is not original_map
 
 
 def test_enter_ship_no_interdiction_works_normally():
@@ -214,12 +209,10 @@ def test_enter_ship_no_interdiction_works_normally():
 def test_resolved_interdiction_restores_ship_map_on_entry():
     """If a resolved interdiction has a stale composite from a prior session,
     re-entering the ship swaps the original map back."""
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
+    engine = _make_ship_engine_with_galaxy()
     original_map = engine.ship.game_map
+    interdiction = dock_pirates(engine)
     _enter_ship(engine)
-    if not interdiction.started:
-        return
     # Resolve mid-encounter
     for p in interdiction.pirate_entities:
         p.fighter.hp = 0
@@ -229,34 +222,23 @@ def test_resolved_interdiction_restores_ship_map_on_entry():
     assert engine.ship.game_map is original_map
 
 
-def test_enter_ship_message_includes_directional_hint():
-    """Player should learn which direction to head to find the boarders."""
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
-    _enter_ship(engine)
-    msgs = " ".join(m[0] for m in engine.message_log._messages).lower()
-    if interdiction.started:
-        assert any(d in msgs for d in (" north", " south", " east", " west")), (
-            f"alert should include a cardinal direction; got: {msgs}"
-        )
+def test_docking_alert_says_which_way_to_head():
+    alert = docking_alert(dock_pirates(_make_ship_engine_with_galaxy()))
+    assert any(d in alert for d in (" north", " south", " east", " west")), alert
 
 
 def test_enter_ship_marks_corridor_explored():
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
+    engine = _make_ship_engine_with_galaxy()
+    interdiction = dock_pirates(engine)
     _enter_ship(engine)
-    if not interdiction.started:
-        return
     for tx, ty in interdiction.connector_tiles:
         assert engine.game_map.explored[tx, ty], f"connector tile {(tx, ty)} should be explored"
 
 
 def test_reentering_ship_does_not_respawn_pirates():
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
+    engine = _make_ship_engine_with_galaxy()
+    interdiction = dock_pirates(engine)
     _enter_ship(engine)
-    if not interdiction.started:
-        return
     pirates_first = list(interdiction.pirate_entities)
     # Strip + re-enter
     for p in pirates_first:
@@ -270,11 +252,9 @@ def test_reentering_ship_does_not_respawn_pirates():
 def test_detach_strips_alive_pirates_even_when_resolved():
     """Future-proofing: if interdiction is marked resolved while live pirates
     remain on the map, detach should still remove them so they don't re-attach."""
-    interdiction = Interdiction()
-    engine = _make_ship_engine_with_galaxy(interdiction)
+    engine = _make_ship_engine_with_galaxy()
+    interdiction = dock_pirates(engine)
     _enter_ship(engine)
-    if not interdiction.started:
-        return
     interdiction.resolved = True
     live = [p for p in interdiction.pirate_entities if p.fighter and p.fighter.hp > 0]
     detach_pirates(engine)

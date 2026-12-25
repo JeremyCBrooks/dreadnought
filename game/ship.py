@@ -144,24 +144,10 @@ class Ship:
         return [(x - ox, y - oy) for x, y in self.game_map.hull_breaches]
 
     def restore_hull_breaches(self, positions: list[tuple[int, int]]) -> None:
-        """Re-open saved breaches (ship coordinates) on a freshly generated interior.
-
-        Positions off the outer hull are dropped: older saves could record a
-        breach on a boarding craft that was docked at the time.
-        """
-        from world.dungeon_gen import is_player_ship_outer_hull
-
+        """Re-open saved breaches (ship coordinates) on a freshly generated interior."""
         ox, oy = self.interior_offset
         for x, y in positions:
-            if is_player_ship_outer_hull(self.game_map, x + ox, y + oy):
-                self.game_map.open_hull_breach(x + ox, y + oy)
-
-    def match_breaches_to_hull(self, rng: Any) -> None:
-        """Open breaches until every missing hull point has one (saves that predate breaches)."""
-        if self.game_map is None:
-            return
-        missing = self.max_hull - self.hull - len(self.game_map.hull_breaches)
-        self._open_hull_breaches(missing, rng)
+            self.game_map.open_hull_breach(x + ox, y + oy)
 
     def seal_hull_breach(self, x: int, y: int) -> bool:
         """Patch the breach at (x, y) on the current map, restoring one hull point. False if none is there."""

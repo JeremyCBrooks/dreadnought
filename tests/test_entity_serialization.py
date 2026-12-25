@@ -200,26 +200,3 @@ def test_entity_empty_inventory_and_loadout():
     assert restored.inventory == []
     assert restored.loadout is None
     assert restored.stolen_loot == []
-
-
-# ── Backwards compatibility ───────────────────────────────────────────────────
-
-
-def test_old_dict_without_new_fields_still_loads():
-    """A pre-mid-mission save dict shouldn't crash from_dict."""
-    from web.save_load import _entity_from_dict
-
-    minimal = {
-        "name": "Old",
-        "char": "?",
-        "color": [255, 255, 255],
-        "item": None,
-        "blocks_movement": False,
-    }
-    restored = _entity_from_dict(minimal)
-    assert restored.name == "Old"
-    # Defaults
-    assert restored.x == 0
-    assert restored.y == 0
-    assert restored.ai is None
-    assert restored.inventory == []

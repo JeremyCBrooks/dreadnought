@@ -19,7 +19,7 @@ from game.interdiction import (
     start_interdiction,
 )
 from game.ship import Ship
-from tests.conftest import make_engine
+from tests.conftest import dock_pirates, make_engine
 from world.dungeon_gen import generate_player_ship
 
 
@@ -32,14 +32,14 @@ def _ship_with_interior() -> Ship:
     return ship
 
 
-def _make_engine_in_ship(interdiction):
+def _make_engine_in_ship():
     engine = make_engine()
     ship = _ship_with_interior()
     engine.ship = ship
     engine.CONSOLE_WIDTH = 160
     engine.CONSOLE_HEIGHT = 50
 
-    system = SimpleNamespace(name="TestSys", interdiction=interdiction)
+    system = SimpleNamespace(name="TestSys", interdiction=None)
     engine.galaxy = SimpleNamespace(
         systems={"TestSys": system},
         current_system="TestSys",
@@ -115,11 +115,9 @@ def test_restore_no_op_when_no_original_ship_map():
 
 
 def test_resolution_fires_when_all_pirates_dead():
-    interdiction = Interdiction()
-    engine = _make_engine_in_ship(interdiction)
+    engine = _make_engine_in_ship()
+    interdiction = dock_pirates(engine)
     state = _enter(engine)
-    if not interdiction.started:
-        return
     for p in interdiction.pirate_entities:
         p.fighter.hp = 0
     state._after_player_turn(engine)
@@ -127,11 +125,9 @@ def test_resolution_fires_when_all_pirates_dead():
 
 
 def test_resolution_does_not_fire_with_pirates_alive():
-    interdiction = Interdiction()
-    engine = _make_engine_in_ship(interdiction)
+    engine = _make_engine_in_ship()
+    interdiction = dock_pirates(engine)
     state = _enter(engine)
-    if not interdiction.started:
-        return
     if len(interdiction.pirate_entities) > 1:
         for p in interdiction.pirate_entities[:-1]:
             p.fighter.hp = 0
@@ -141,7 +137,7 @@ def test_resolution_does_not_fire_with_pirates_alive():
 
 def test_resolution_does_nothing_when_no_interdiction():
     """Sanity: ship-explore without interdiction still ticks normally."""
-    engine = _make_engine_in_ship(interdiction=None)
+    engine = _make_engine_in_ship()
     state = _enter(engine)
     state._after_player_turn(engine)
 

@@ -14,7 +14,8 @@ If generation is changed ON PURPOSE, regenerate the digests with::
 
     python tests/test_dungeon_gen_golden.py
 
-and say so in the commit: maps in existing saves will change.
+say so in the commit, and raise ``SAVE_VERSION`` in web/save_load.py: saves
+written before the change no longer fit their maps.
 """
 
 from __future__ import annotations

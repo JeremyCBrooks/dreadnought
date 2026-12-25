@@ -123,18 +123,6 @@ def test_a_reload_keeps_supplies_and_credit(leave_first):
     assert _keeper(loaded, "Trader Bot").ai_config["credit"] == credit > 0
 
 
-def test_a_save_from_before_accounts_were_kept_still_loads():
-    engine, _ = new_game(1)
-    data = json.loads(json.dumps(engine_to_dict(engine)))
-    for system in data["galaxy"]["systems"].values():
-        for location in system["locations"]:
-            location.pop("accounts", None)
-    loaded = Engine()
-    dict_to_engine(data, loaded)
-    _visit(loaded, find_location(loaded, "starbase"))
-    assert _keeper(loaded, "Medic Drone").ai_config["charges"] == enemy_by_name("Medic Drone").service.uses
-
-
 def test_each_place_keeps_its_own_accounts():
     engine, _ = new_game(1)
     station, colony = find_location(engine, "starbase"), find_location(engine, "colony")

@@ -171,15 +171,3 @@ def test_furnishing_searched_during_boarding_stays_gone_after_reload():
 
     on_map = _furnishings_on_map(reloaded.ship)
     assert on_map[0] is False and all(on_map[1:])
-
-
-def test_save_from_before_furnishing_tracking_still_loads():
-    """Old saves have no consumed list; they load with every furnishing present."""
-    from engine.game_state import Engine
-
-    data = engine_to_dict(_engine())
-    del data["ship"]["consumed_furnishings"]
-    new_engine = Engine()
-    dict_to_engine(data, new_engine)
-
-    assert all(_furnishings_on_map(new_engine.ship))

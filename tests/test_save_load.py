@@ -1,7 +1,6 @@
 """Tests for web/save_load.py - engine serialization round-trips."""
 
 import numpy as np
-import pytest
 
 from engine.game_state import Engine
 from engine.message_log import MessageLog
@@ -276,24 +275,6 @@ def test_galaxy_location_fields_preserved():
     if rhome.locations:
         assert rhome.locations[0].visited is True
         assert rhome.locations[0].scanned is True
-
-
-@pytest.mark.parametrize("mid_mission", [False, True])
-def test_a_dreadnought_that_was_never_revealed_is_revealed_on_load(mid_mission):
-    """Saves from when revealing it could fail: every unit installed, no Dreadnought."""
-    from tests.conftest import new_game
-    from web.save_load import dict_to_engine, engine_to_dict
-
-    engine, _ = new_game()
-    engine.ship.nav_units = engine.ship.max_nav_units
-    loaded = Engine()
-    dict_to_engine({**engine_to_dict(engine), "mid_mission": mid_mission}, loaded)
-    assert loaded.galaxy.dreadnought_system in loaded.galaxy.systems
-    assert sum("coordinates are locked in" in text for text, _ in loaded.message_log.messages) == 1
-
-    again = Engine()
-    dict_to_engine(engine_to_dict(loaded), again)
-    assert sum("coordinates are locked in" in text for text, _ in again.message_log.messages) == 1
 
 
 def test_loading_does_not_reveal_the_dreadnought_early():

@@ -27,6 +27,7 @@ from game.ship import Ship
 from game.suit import EVA_SUIT
 from tests.conftest import (
     FakeEvent,
+    dock_pirates,
     enter_mission,
     enter_ship,
     key_for,
@@ -130,8 +131,7 @@ def test_walking_back_onto_the_exit_leaves_the_mission():
 
 def _boarded_ship(seed: int = 11) -> tuple[Engine, StrategicState, TacticalState, Interdiction]:
     engine, strategic = new_game(seed)
-    interdiction = Interdiction()
-    engine.galaxy.systems[engine.galaxy.current_system].interdiction = interdiction
+    interdiction = dock_pirates(engine)
     state = enter_ship(engine)
     assert interdiction.started and interdiction.pirate_entities
     return engine, strategic, state, interdiction

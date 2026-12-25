@@ -114,21 +114,3 @@ def test_death_runs_through_game_over_to_a_new_game():
     engine.current_state.ev_key(engine, FakeEvent(K.RETURN))
     assert isinstance(engine.current_state, StrategicState)
     assert engine.galaxy is not None
-
-
-def test_a_save_written_before_the_refactor_still_loads_and_plays():
-    loaded = Engine()
-    dict_to_engine(json.loads(SAVE_FIXTURE.read_text(encoding="utf-8")), loaded)
-
-    assert isinstance(loaded.current_state, StrategicState)
-    assert loaded.galaxy.current_system != loaded.galaxy.home_system
-    assert loaded.ship.fuel == 3
-    record = loaded.saved_player
-    assert record["hp"] == 7
-    assert [item.name for item in record["inventory"]] == ["Combat Knife", "Medkit"]
-
-    enter_mission(loaded)
-
-    assert loaded.player.fighter.hp == 7
-    # Base power 1 plus the knife's 3: only true if the knife came back equipped.
-    assert loaded.player.fighter.power == 4

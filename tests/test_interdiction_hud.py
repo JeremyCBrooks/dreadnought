@@ -13,7 +13,7 @@ from unittest.mock import MagicMock, patch
 from game.entity import Entity, Fighter
 from game.interdiction import Interdiction
 from game.ship import Ship
-from tests.conftest import MockEngine, make_arena, make_engine
+from tests.conftest import MockEngine, dock_pirates, make_arena, make_engine
 from ui.strategic_state import StrategicState
 
 
@@ -116,7 +116,7 @@ def test_strategic_banner_hidden_when_no_interdiction():
 # ---- Tactical (ship explore) banner ----
 
 
-def _ship_engine_with_interdiction(interdiction):
+def _ship_engine():
     from world.dungeon_gen import generate_player_ship
 
     engine = make_engine()
@@ -129,7 +129,7 @@ def _ship_engine_with_interdiction(interdiction):
     engine.CONSOLE_WIDTH = 160
     engine.CONSOLE_HEIGHT = 50
 
-    system = SimpleNamespace(name="TestSys", interdiction=interdiction)
+    system = SimpleNamespace(name="TestSys", interdiction=None)
     engine.galaxy = SimpleNamespace(
         systems={"TestSys": system},
         current_system="TestSys",
@@ -149,9 +149,9 @@ def _enter(engine):
 
 
 def test_tactical_banner_shows_pirate_count():
-    engine = _ship_engine_with_interdiction(Interdiction())
+    engine = _ship_engine()
+    interdiction = dock_pirates(engine)
     state = _enter(engine)
-    interdiction = engine.galaxy.systems["TestSys"].interdiction
     pirate_count = interdiction.alive_pirate_count()
 
     console = _capture_console_strings()
@@ -166,9 +166,9 @@ def test_tactical_banner_shows_pirate_count():
 
 
 def test_tactical_banner_hidden_after_resolution():
-    engine = _ship_engine_with_interdiction(Interdiction())
+    engine = _ship_engine()
+    interdiction = dock_pirates(engine)
     state = _enter(engine)
-    interdiction = engine.galaxy.systems["TestSys"].interdiction
     # Kill all pirates and resolve
     for p in interdiction.pirate_entities:
         p.fighter.hp = 0

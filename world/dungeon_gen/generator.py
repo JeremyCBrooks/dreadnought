@@ -205,18 +205,6 @@ def player_ship_breach_candidates(game_map: GameMap) -> list[tuple[int, int]]:
     return hull_breach_candidates(game_map, player_ship_hull_tile(), airlock_chambers=False)
 
 
-def is_player_ship_outer_hull(game_map: GameMap, x: int, y: int) -> bool:
-    """True if (x, y) is intact player-ship hull with open space on the other side."""
-    tile_ids = game_map.tiles["tile_id"]
-    if not game_map.in_bounds(x, y) or int(tile_ids[x, y]) != int(player_ship_hull_tile()["tile_id"]):
-        return False
-    space_tid = int(tile_types.space["tile_id"])
-    return any(
-        game_map.in_bounds(x + dx, y + dy) and int(tile_ids[x + dx, y + dy]) == space_tid
-        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
-    )
-
-
 def _creature_rng(seed: int | None) -> random.Random:
     """The random stream creatures are drawn from, kept apart from the layout's."""
     return random.Random(f"creatures:{seed}" if seed is not None else None)

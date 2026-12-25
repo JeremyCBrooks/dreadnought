@@ -292,6 +292,21 @@ def enter_ship(engine):
     return state
 
 
+def dock_pirates(engine):
+    """Dock a boarding craft with the player's ship, in the current system. Returns the Interdiction."""
+    import random
+
+    from game.interdiction import Interdiction, start_interdiction
+
+    for seed in range(200):
+        interdiction = Interdiction()
+        start_interdiction(interdiction, engine.ship, random.Random(seed))
+        if interdiction.started:
+            engine.galaxy.systems[engine.galaxy.current_system].interdiction = interdiction
+            return interdiction
+    pytest.fail("no boarding craft can dock with this ship")
+
+
 def key_for(direction: tuple[int, int]) -> int:
     """A key that moves in *direction*."""
     from engine.keys import move_keys

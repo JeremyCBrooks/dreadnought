@@ -7,6 +7,14 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     from engine.game_state import Engine
 
+# Goes up whenever saves already written would load wrongly: a change to what is
+# saved, or to how places are generated (saves rebuild them from the seed).
+SAVE_VERSION = 1
+
+
+class OutdatedSaveError(Exception):
+    """The save was written by another version of the game."""
+
 
 # ── Entity ────────────────────────────────────────────────────────────────────
 
@@ -75,56 +83,55 @@ def _entity_from_dict(d: dict):
     gore_color = tuple(d["gore_color"]) if d.get("gore_color") is not None else None
 
     entity = Entity(
-        x=d.get("x", 0),
-        y=d.get("y", 0),
+        x=d["x"],
+        y=d["y"],
         char=d["char"],
         color=tuple(d["color"]),
         name=d["name"],
-        item=d.get("item"),
+        item=d["item"],
         fighter=fighter,
-        blocks_movement=d.get("blocks_movement", False),
-        organic=d.get("organic", True),
+        blocks_movement=d["blocks_movement"],
+        organic=d["organic"],
         gore_color=gore_color,
-        max_inventory=d.get("max_inventory"),
+        max_inventory=d["max_inventory"],
     )
-    entity.interactable = d.get("interactable")
-    entity.drifting = d.get("drifting", False)
-    entity.drift_direction = tuple(d.get("drift_direction", [0, 0]))
-    entity.decompression_moves = d.get("decompression_moves", 0)
-    entity.decompression_direction = tuple(d.get("decompression_direction", [0, 0]))
-    entity.move_cooldown = d.get("move_cooldown", 0)
+    entity.interactable = d["interactable"]
+    entity.drifting = d["drifting"]
+    entity.drift_direction = tuple(d["drift_direction"])
+    entity.decompression_moves = d["decompression_moves"]
+    entity.decompression_direction = tuple(d["decompression_direction"])
+    entity.move_cooldown = d["move_cooldown"]
 
     if d.get("has_ai"):
         from game.ai import CreatureAI
 
         entity.ai = CreatureAI()
-        entity.ai_config = d.get("ai_config", {})
-        entity.ai_state = d.get("ai_state", "wandering")
-        target = d.get("ai_target")
+        entity.ai_config = d["ai_config"]
+        entity.ai_state = d["ai_state"]
+        target = d["ai_target"]
         entity.ai_target = tuple(target) if target is not None else None
-        wander = d.get("ai_wander_goal")
+        wander = d["ai_wander_goal"]
         entity.ai_wander_goal = tuple(wander) if wander is not None else None
-        entity.ai_turns_since_seen = d.get("ai_turns_since_seen", 0)
-        entity.ai_stuck_turns = d.get("ai_stuck_turns", 0)
-        entity.ai_energy = d.get("ai_energy", 0)
+        entity.ai_turns_since_seen = d["ai_turns_since_seen"]
+        entity.ai_stuck_turns = d["ai_stuck_turns"]
+        entity.ai_energy = d["ai_energy"]
 
-    inv_dicts = d.get("inventory", []) or []
-    entity.inventory = [_entity_from_dict(child) for child in inv_dicts]
+    entity.inventory = [_entity_from_dict(child) for child in d["inventory"]]
 
     lo_data = d.get("loadout")
     if lo_data is not None:
         from game.loadout import Loadout
 
         lo = Loadout()
-        s1 = lo_data.get("slot1_idx")
-        s2 = lo_data.get("slot2_idx")
+        s1 = lo_data["slot1_idx"]
+        s2 = lo_data["slot2_idx"]
         if s1 is not None and 0 <= s1 < len(entity.inventory):
             lo.slot1 = entity.inventory[s1]
         if s2 is not None and 0 <= s2 < len(entity.inventory):
             lo.slot2 = entity.inventory[s2]
         entity.loadout = lo
 
-    stolen_idxs = d.get("stolen_loot_idxs", []) or []
+    stolen_idxs = d.get("stolen_loot_idxs", [])
     entity.stolen_loot = [entity.inventory[i] for i in stolen_idxs if 0 <= i < len(entity.inventory)]
 
     return entity
@@ -170,10 +177,10 @@ def _ship_from_dict(d: dict | None):
         hull=d["hull"],
         max_hull=d["max_hull"],
     )
-    ship.nav_units = d.get("nav_units", 0)
-    ship.cargo = [_entity_from_dict(e) for e in d.get("cargo", [])]
-    ship.stowaways = list(d.get("stowaways", []))
-    ship.crew = list(d.get("crew", []))
+    ship.nav_units = d["nav_units"]
+    ship.cargo = [_entity_from_dict(e) for e in d["cargo"]]
+    ship.stowaways = list(d["stowaways"])
+    ship.crew = list(d["crew"])
     return ship
 
 
@@ -217,23 +224,19 @@ def _interdiction_from_dict(d: dict | None):
     from game.interdiction import Interdiction
 
     interdiction = Interdiction(
-        started=d.get("started", False),
-        resolved=d.get("resolved", False),
+        started=d["started"],
+        resolved=d["resolved"],
     )
-    interdiction.pirate_ship_seed = d.get("pirate_ship_seed")
-    interdiction.player_offset = tuple(d["player_offset"]) if d.get("player_offset") else None
-    interdiction.pirate_offset = tuple(d["pirate_offset"]) if d.get("pirate_offset") else None
-    interdiction.player_airlock_interior = (
-        tuple(d["player_airlock_interior"]) if d.get("player_airlock_interior") else None
-    )
-    interdiction.pirate_airlock_interior = (
-        tuple(d["pirate_airlock_interior"]) if d.get("pirate_airlock_interior") else None
-    )
-    interdiction.attach_direction = tuple(d["attach_direction"]) if d.get("attach_direction") else None
-    interdiction.pirate_entities = [_entity_from_dict(p) for p in d.get("pirate_entities", [])]
-    interdiction.saved_tile_changes = [tuple(change) for change in d.get("tile_changes", [])]
-    interdiction.saved_consumed_overlay = list(d.get("consumed_overlay", []))
-    interdiction.saved_docked = d.get("docked", False)
+    interdiction.pirate_ship_seed = d["pirate_ship_seed"]
+    interdiction.player_offset = tuple(d["player_offset"]) if d["player_offset"] else None
+    interdiction.pirate_offset = tuple(d["pirate_offset"]) if d["pirate_offset"] else None
+    interdiction.player_airlock_interior = tuple(d["player_airlock_interior"]) if d["player_airlock_interior"] else None
+    interdiction.pirate_airlock_interior = tuple(d["pirate_airlock_interior"]) if d["pirate_airlock_interior"] else None
+    interdiction.attach_direction = tuple(d["attach_direction"]) if d["attach_direction"] else None
+    interdiction.pirate_entities = [_entity_from_dict(p) for p in d["pirate_entities"]]
+    interdiction.saved_tile_changes = [tuple(change) for change in d["tile_changes"]]
+    interdiction.saved_consumed_overlay = list(d["consumed_overlay"])
+    interdiction.saved_docked = d["docked"]
     return interdiction
 
 
@@ -259,9 +262,9 @@ def _wreck_from_dict(d: dict | None):
 
     return WreckRecord(
         ship_seed=d["ship_seed"],
-        tile_changes=[tuple(change) for change in d.get("tile_changes", [])],
-        consumed_furnishings=list(d.get("consumed_furnishings", [])),
-        community=d.get("community"),
+        tile_changes=[tuple(change) for change in d["tile_changes"]],
+        consumed_furnishings=list(d["consumed_furnishings"]),
+        community=d["community"],
     )
 
 
@@ -320,11 +323,11 @@ def _galaxy_from_dict(d: dict | None):
     galaxy.systems = {}
     galaxy._used_names: set[str] = {DREADNOUGHT_SYSTEM_NAME, DREADNOUGHT_LOCATION_NAME}
     galaxy._occupied_positions: dict = {}
-    galaxy._generated_frontiers: set[str] = set(d.get("generated_frontiers", []))
-    galaxy._unexplored_frontier: set[str] = set(d.get("unexplored_frontier", []))
-    galaxy._nav_unit_rings: dict[int, str] = {int(k): v for k, v in d.get("nav_unit_rings", {}).items()}
-    galaxy.dreadnought_system = d.get("dreadnought_system")
-    galaxy.jumps = d.get("jumps", 0)
+    galaxy._generated_frontiers: set[str] = set(d["generated_frontiers"])
+    galaxy._unexplored_frontier: set[str] = set(d["unexplored_frontier"])
+    galaxy._nav_unit_rings: dict[int, str] = {int(k): v for k, v in d["nav_unit_rings"].items()}
+    galaxy.dreadnought_system = d["dreadnought_system"]
+    galaxy.jumps = d["jumps"]
 
     # Lazy data tables (populated on first use by methods that need generation)
     from data.names import LOCATION_TYPES, LOCATION_WORDS, SYSTEM_WORDS
@@ -339,18 +342,18 @@ def _galaxy_from_dict(d: dict | None):
             loc = Location(
                 name=loc_data["name"],
                 loc_type=loc_data["loc_type"],
-                environment=loc_data.get("environment") or None,
-                system_name=loc_data.get("system_name", name),
+                environment=loc_data["environment"] or None,
+                system_name=loc_data["system_name"],
             )
-            loc.visited = loc_data.get("visited", False)
-            loc.scanned = loc_data.get("scanned", False)
-            loc.has_nav_unit = loc_data.get("has_nav_unit", False)
-            loc.is_dreadnought = loc_data.get("is_dreadnought", False)
-            loc.wreck = _wreck_from_dict(loc_data.get("wreck"))
-            loc.tile_changes = [tuple(change) for change in loc_data.get("tile_changes", [])]
-            loc.consumed_entities = list(loc_data.get("consumed_entities", []))
-            loc.left_items = [_entity_from_dict(item) for item in loc_data.get("left_items", [])]
-            loc.accounts = {species: dict(account) for species, account in loc_data.get("accounts", {}).items()}
+            loc.visited = loc_data["visited"]
+            loc.scanned = loc_data["scanned"]
+            loc.has_nav_unit = loc_data["has_nav_unit"]
+            loc.is_dreadnought = loc_data["is_dreadnought"]
+            loc.wreck = _wreck_from_dict(loc_data["wreck"])
+            loc.tile_changes = [tuple(change) for change in loc_data["tile_changes"]]
+            loc.consumed_entities = list(loc_data["consumed_entities"])
+            loc.left_items = [_entity_from_dict(item) for item in loc_data["left_items"]]
+            loc.accounts = {species: dict(account) for species, account in loc_data["accounts"].items()}
             locations.append(loc)
             galaxy._used_names.add(loc_data["name"])
 
@@ -363,7 +366,7 @@ def _galaxy_from_dict(d: dict | None):
             gy=sys_data["gy"],
         )
         system.connections = sys_data["connections"]
-        system.interdiction = _interdiction_from_dict(sys_data.get("interdiction"))
+        system.interdiction = _interdiction_from_dict(sys_data["interdiction"])
         galaxy.systems[name] = system
         galaxy._occupied_positions[(sys_data["gx"], sys_data["gy"])] = name
         galaxy._used_names.add(name)
@@ -415,11 +418,10 @@ def _saved_player_from_dict(d: dict | None) -> dict | None:
 
     from game.loadout import Loadout
 
-    inventory = [_entity_from_dict(e) for e in d.get("inventory", [])]
+    inventory = [_entity_from_dict(e) for e in d["inventory"]]
 
-    lo_data = d.get("loadout", {})
-    slot1_idx = lo_data.get("slot1_idx") if lo_data else None
-    slot2_idx = lo_data.get("slot2_idx") if lo_data else None
+    slot1_idx = d["loadout"]["slot1_idx"]
+    slot2_idx = d["loadout"]["slot2_idx"]
 
     lo = Loadout()
     if slot1_idx is not None and slot1_idx < len(inventory):
@@ -458,9 +460,9 @@ def _suit_from_dict(d: dict | None):
         return None
     from game.suit import Suit
 
-    suit = Suit(d["name"], d["resistances"], defense_bonus=d.get("defense_bonus", 0))
-    suit.current_pools = dict(d.get("current_pools", d["resistances"]))
-    suit._drain_ticks = dict(d.get("drain_ticks", {}))
+    suit = Suit(d["name"], d["resistances"], defense_bonus=d["defense_bonus"])
+    suit.current_pools = dict(d["current_pools"])
+    suit._drain_ticks = dict(d["drain_ticks"])
     return suit
 
 
@@ -500,7 +502,7 @@ def make_death_save_dict(cause: str = "Mission abandoned") -> dict:
     Loading this dict pushes a GameOverState - the next login lands on the
     death screen instead of teleporting them back to the ship.
     """
-    return {"dead": True, "cause": cause}
+    return {"version": SAVE_VERSION, "dead": True, "cause": cause}
 
 
 def _game_over_record(engine: Engine) -> dict | None:
@@ -543,6 +545,7 @@ def engine_to_dict(engine: Engine) -> dict:
             break
 
     return {
+        "version": SAVE_VERSION,
         "galaxy": _galaxy_to_dict(engine.galaxy),
         # Loading puts the player at the helm, so whoever would have followed them out comes too.
         "ship": _ship_to_dict(engine.ship, floor_items, companions_at_heel(engine, engine.game_map)),
@@ -581,20 +584,25 @@ def dict_to_engine(data: dict, engine: Engine) -> None:
     Game-over saves (death, force-end mid-mission, victory) push
     GameOverState directly, so the player can't resume a finished run. A save
     with no galaxy was taken on the title screen after one, and loads there.
+
+    Raises OutdatedSaveError, leaving *engine* as it was, if another version wrote it.
     """
+    if data.get("version") != SAVE_VERSION:
+        raise OutdatedSaveError(f"save version {data.get('version')}, expected {SAVE_VERSION}")
+
     if data.get("dead"):
         from ui.game_over_state import GameOverState
 
         engine.push_state(
             GameOverState(
                 victory=data.get("victory", False),
-                cause=data.get("cause", "Mission abandoned"),
+                cause=data["cause"],
                 title=data.get("title", "MISSION FAILED"),
             )
         )
         return
 
-    if data.get("galaxy") is None:
+    if data["galaxy"] is None:
         from ui.title_state import TitleState
 
         engine.push_state(TitleState())
@@ -604,27 +612,21 @@ def dict_to_engine(data: dict, engine: Engine) -> None:
 
     engine.galaxy = _galaxy_from_dict(data["galaxy"])
     engine.ship = _ship_from_dict(data["ship"])
-    engine.saved_player = _saved_player_from_dict(data.get("saved_player"))
-    engine.message_log = _log_from_list(data.get("message_log", []))
-    engine.suit = _suit_from_dict(data.get("suit"))
-    engine.environment = dict(data["environment"]) if data.get("environment") else None
-    engine.active_effects = [dict(e) for e in data.get("active_effects", [])]
-    engine.turn_counter = data.get("turn_counter", 0)
+    engine.saved_player = _saved_player_from_dict(data["saved_player"])
+    engine.message_log = _log_from_list(data["message_log"])
+    engine.suit = _suit_from_dict(data["suit"])
+    engine.environment = dict(data["environment"]) if data["environment"] else None
+    engine.active_effects = [dict(e) for e in data["active_effects"]]
+    engine.turn_counter = data["turn_counter"]
 
     if engine.ship is not None:
         engine.ship.generate_interior(engine.galaxy.seed)
-        engine.ship.remove_furnishings(data["ship"].get("consumed_furnishings", []))
-        engine.ship.restore_hull_breaches([tuple(pos) for pos in data["ship"].get("hull_breaches", [])])
-        engine.ship.match_breaches_to_hull(engine.rng("hull_breaches"))
+        engine.ship.remove_furnishings(data["ship"]["consumed_furnishings"])
+        engine.ship.restore_hull_breaches([tuple(pos) for pos in data["ship"]["hull_breaches"]])
         # Active interdictions: composite map is rebuilt lazily in
         # prepare_ship_entry when the player next presses [S].
 
-    if data.get("mid_mission"):
+    if data["mid_mission"]:
         _finish_mission(engine)
-    if engine.ship is not None:
-        # Older saves can hold every nav unit without the Dreadnought having been placed.
-        from game.salvage import reveal_dreadnought_if_ready
-
-        reveal_dreadnought_if_ready(engine)
 
     engine.push_state(StrategicState(engine.galaxy))

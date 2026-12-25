@@ -7,7 +7,7 @@ could not find a docking point is a non-event and leaves no trace at all.
 from __future__ import annotations
 
 from game.entity import Entity
-from game.interdiction import Interdiction, current_interdiction, prepare_ship_entry
+from game.interdiction import current_interdiction
 from tests.conftest import FakeEvent, enter_ship, key_for, new_game, render_collecting, row_text
 from ui.break_away_state import BreakAwayState
 from ui.strategic_state import _direction, helm_layout
@@ -109,27 +109,3 @@ class TestFailedDockingIsANonEvent:
         _jump(engine, strategic)
         assert not engine.has_state(BreakAwayState)
         assert engine.galaxy.current_system != arrived_at
-
-
-class TestQueuedInterdictionFromAnOlderSave:
-    """Saves written before docking moved to arrival can still hold an unstarted interdiction."""
-
-    def _engine(self, seed: int):
-        engine, _ = new_game(seed)
-        galaxy = engine.galaxy
-        galaxy.current_system = next(iter(galaxy.systems[galaxy.home_system].connections))
-        galaxy.systems[galaxy.current_system].interdiction = Interdiction()
-        return engine
-
-    def test_docks_when_the_player_boards(self):
-        engine = self._engine(BOARDABLE_SEED)
-        prepare_ship_entry(engine)
-        assert current_interdiction(engine).started
-        assert "clamped onto the" in _messages(engine)
-
-    def test_failed_docking_is_forgotten_without_a_word(self):
-        engine = self._engine(UNBOARDABLE_SEED)
-        before = _messages(engine)
-        prepare_ship_entry(engine)
-        assert current_interdiction(engine) is None
-        assert _messages(engine) == before

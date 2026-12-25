@@ -125,17 +125,6 @@ class TestHullDamageWhileDocked:
         assert engine.ship.game_map.hull_breaches == []
         assert engine.ship.hull == engine.ship.max_hull
 
-    @pytest.mark.parametrize("bad", [(87, 46), (-2, 57), (-2, 5), (0, 0)])
-    def test_a_save_with_a_breach_off_the_hull_is_repaired(self, bad):
-        """Saves already written with a breach on the pirates' hull must open again."""
-        engine, _ = new_game(1)
-        engine.ship.hull -= 1
-        data = _save(engine)
-        data["ship"]["hull_breaches"] = [list(bad)]
-        ship = _load(data).ship
-        assert len(ship.game_map.hull_breaches) == 1
-        assert bad not in ship.game_map.hull_breaches
-
 
 # ---------------------------------------------------------------------------
 # Things left at a place
@@ -242,14 +231,6 @@ class TestThingsLeftBehind:
         engine = _reload(engine)
         _visit(engine, _location(engine, wreck.name))
         assert _floor_types(engine).count("nav_unit") == 1
-
-    def test_a_save_that_predates_this_still_loads(self):
-        engine, location = _mission_site()
-        data = _save(engine)
-        for system in data["galaxy"]["systems"].values():
-            for saved in system["locations"]:
-                saved.pop("left_items", None)
-        assert _location(_load(data), location.name).left_items == []
 
 
 class TestItemsThePlaceWasGeneratedWith:

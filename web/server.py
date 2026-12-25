@@ -100,6 +100,11 @@ async def health() -> dict[str, str]:
 # ── Player WebSocket ──────────────────────────────────────────────────────────
 
 
+async def _send_to_portal(ws: WebSocket) -> None:
+    await ws.send_json({"type": "portal_redirect"})
+    await ws.close()
+
+
 async def _open_session(ws: WebSocket, username: str, user_id: int) -> game_manager.GameSession | None:
     """Accept *ws* and attach it to the player's game, or turn it away and return None.
 
@@ -119,15 +124,20 @@ async def _open_session(ws: WebSocket, username: str, user_id: int) -> game_mana
         saved = await db.load_game(user_id)
         await ws.accept()
         if saved is None:
-            await ws.send_json({"type": "portal_redirect"})
-            await ws.close()
+            await _send_to_portal(ws)
             return None
 
         from engine.game_state import Engine
-        from web.save_load import dict_to_engine
+        from web.save_load import OutdatedSaveError, dict_to_engine
 
         engine = Engine()
-        dict_to_engine(saved, engine)
+        try:
+            dict_to_engine(saved, engine)
+        except OutdatedSaveError:
+            # Dropped, or the player could neither resume it nor start another.
+            await db.delete_game(user_id)
+            await _send_to_portal(ws)
+            return None
         session = game_manager.register(username, engine)
 
     session.connected = True

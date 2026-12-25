@@ -140,7 +140,6 @@ def test_dict_to_engine_restores_suit_and_environment():
 
 
 def test_dict_to_engine_with_no_suit():
-    """Older save dicts without 'suit' key shouldn't crash."""
     from engine.game_state import Engine
     from web.save_load import dict_to_engine, engine_to_dict
     from world.galaxy import Galaxy
@@ -152,8 +151,6 @@ def test_dict_to_engine_with_no_suit():
     engine.ship = Ship()
 
     d = engine_to_dict(engine)
-    # Drop suit field to simulate an older save format
-    d.pop("suit", None)
 
     new_engine = Engine()
     dict_to_engine(d, new_engine)

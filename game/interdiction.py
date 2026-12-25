@@ -14,8 +14,6 @@ from collections.abc import Iterable
 from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Any
 
-from data.colors import WARNING
-
 if TYPE_CHECKING:
     from game.entity import Entity
 
@@ -513,8 +511,7 @@ def prepare_ship_entry(engine) -> None:
     """Bring the interdiction up to date as the player boards their ship.
 
     * Resolved with a stale composite -> restore the original ship map.
-    * Queued (older saves only) -> dock it now, or forget it if it cannot dock.
-    * Started but composite missing (post-load) -> rebuild it.
+    * Composite missing (post-load) -> rebuild it.
     * Always: reveal the breach and re-attach live pirates to the active map.
     """
     interdiction = current_interdiction(engine)
@@ -525,19 +522,9 @@ def prepare_ship_entry(engine) -> None:
         restore_original_ship_map(interdiction, engine.ship)
         return
 
-    if not interdiction.started:
-        rng = engine.rng(f"start_interdiction:{engine.galaxy.current_system}")
-        start_interdiction(interdiction, engine.ship, rng)
-        if not interdiction.started:
-            # No docking point: the boarding never happened.
-            _current_system(engine).interdiction = None
-            return
-        engine.message_log.add_message(docking_alert(interdiction), WARNING)
-    elif interdiction.composite_map is None:
-        # Started, but the composite was wiped (e.g. by a save/load cycle).
-        if not rebuild_composite(interdiction, engine.ship):
-            interdiction.resolve()
-            return
+    if interdiction.composite_map is None and not rebuild_composite(interdiction, engine.ship):
+        interdiction.resolve()
+        return
 
     game_map = engine.ship.game_map
     # Reveal the corridor + spawn-room tiles so the breach is visible
