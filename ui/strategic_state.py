@@ -25,7 +25,7 @@ from data.colors import (
 )
 from data.regions import region_at
 from engine.game_state import State
-from game.salvage import nav_signals, refuel_from_hold
+from game.salvage import nav_signals, nav_unit_hint, refuel_from_hold
 from ui.helm_console import Gauge, KeyHint, Span, gauge_spans, keycap_spans, print_spans, ratio_color, spans_width
 
 if TYPE_CHECKING:
@@ -202,6 +202,9 @@ class StrategicState(State):
         engine.message_log.add_message("You are aboard your ship.", (180, 180, 220))
         hint = nav_unit_hint(engine)
         if hint and not getattr(self.galaxy, "jumps", 0):
+            units = engine.ship.max_nav_units
+            goal = f"Find the {units} navigation units hidden aboard derelicts to locate the Dreadnought."
+            engine.message_log.add_message(goal, NEUTRAL)
             engine.message_log.add_message(hint, NEUTRAL)
 
     def _connection_by_direction(self) -> dict[tuple[int, int], str]:
@@ -354,8 +357,11 @@ class StrategicState(State):
                 engine.message_log.add_message(docking_alert(docked), WARNING)
         else:
             self.galaxy.arrive_at(dest_name)
-        for location in nav_signals(engine, self.galaxy.systems[dest_name]):
+        here = nav_signals(engine, self.galaxy.systems[dest_name])
+        for location in here:
             engine.message_log.add_message(f"You pick up a navigation signal from {location.name}.", INTERACT_SAFE)
+        if not here and (hint := nav_unit_hint(engine)):
+            engine.message_log.add_message(hint, NEUTRAL)
         self.selected = 0
         if self._life_between_jumps(engine):
             return

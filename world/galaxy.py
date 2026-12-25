@@ -90,6 +90,10 @@ class StarSystem:
         # Persists for the game's lifetime once created (resolved=True after).
         self.interdiction: Interdiction | None = None
 
+    def distance_to(self, other: StarSystem) -> int:
+        """How many jumps apart the two are on the grid, if every link between them were there."""
+        return max(abs(other.gx - self.gx), abs(other.gy - self.gy))
+
 
 def _jumps_from_home(gx: int, gy: int) -> int:
     """The fewest jumps that could reach a grid cell from home, whatever routes turn out to exist.
@@ -213,6 +217,15 @@ class Galaxy:
             return ring
         beyond = ring > NAV_UNIT_RINGS[-1]
         return next((r for r in missing if beyond or (r < ring and self._ring_is_full(r))), None)
+
+    def nearest_nav_signal(self) -> StarSystem | None:
+        """The system closest to the ship that holds a navigation unit, if the galaxy so far has one left."""
+        here = self.systems[self.current_system]
+        return min(
+            (system for system in self.systems.values() if any(loc.nav_signal for loc in system.locations)),
+            key=here.distance_to,
+            default=None,
+        )
 
     def _ring_is_full(self, ring: int) -> bool:
         """True once every grid cell at distance *ring* (1 or more) from home holds a system."""

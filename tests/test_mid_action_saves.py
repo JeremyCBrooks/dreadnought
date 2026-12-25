@@ -241,9 +241,12 @@ class TestItemsThePlaceWasGeneratedWith:
     @staticmethod
     def _found_item():
         """A mission somewhere with an item that wears lying on the floor since it was generated."""
-        engine, location = _mission_site()
-        item = next(e for e in engine.game_map.entities if e.item and "durability" in e.item)
-        return engine, location, item
+        for seed in range(1, 30):
+            engine, location = _mission_site(seed)
+            item = next((e for e in engine.game_map.entities if e.item and "durability" in e.item), None)
+            if item is not None:
+                return engine, location, item
+        raise AssertionError("no such item anywhere")
 
     @staticmethod
     def _floor(engine) -> list[tuple]:

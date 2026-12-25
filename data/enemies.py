@@ -1126,7 +1126,8 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
     DREADNOUGHT: (
         Community(
             "Dreadnought guardians",
-            "The Dreadnought's defences are awake, and its reactor has bred things that should not exist.",
+            "Its defences are awake, and its reactor has bred things that should not exist. "
+            "What you destroy is not replaced.",
             ("Warden", "Sentry Turret", "Security Drone", "Reactor Wisp"),
         ),
     ),

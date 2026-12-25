@@ -276,7 +276,7 @@ class TestNavUnitInDungeon:
 
 
 class TestHint:
-    """Nothing else on screen says how far to look, so the start of a run and the galaxy map do."""
+    """Nothing else on screen says where to look, so the start of a run and the galaxy map do."""
 
     @staticmethod
     def _map_text(engine) -> str:
@@ -293,7 +293,7 @@ class TestHint:
         from tests.conftest import new_game
 
         engine, _ = new_game(1)
-        assert "derelicts" in self._log(engine) and "within 6 systems of home" in self._log(engine)
+        assert "derelicts" in self._log(engine) and "signal: a navigation unit" in self._log(engine)
 
     def test_it_is_not_repeated_once_under_way(self):
         from engine.game_state import Engine
@@ -305,21 +305,21 @@ class TestHint:
         engine = Engine()
         engine.galaxy, engine.ship = started.galaxy, started.ship
         engine.push_state(StrategicState(engine.galaxy))
-        assert "of home" not in self._log(engine)
+        assert "navigation unit" not in self._log(engine)
 
     def test_the_galaxy_map_shows_it_while_units_are_missing(self):
         from tests.conftest import new_game
 
         engine, _ = new_game(1)
         engine.ship.nav_units = engine.ship.max_nav_units - 1
-        assert "within 6 systems of home" in self._map_text(engine)
+        assert "signal: a navigation unit" in self._map_text(engine)
 
     def test_the_galaxy_map_drops_it_once_every_unit_is_installed(self):
         from tests.conftest import new_game
 
         engine, _ = new_game(1)
         engine.ship.nav_units = engine.ship.max_nav_units
-        assert "of home" not in self._map_text(engine)
+        assert "navigation unit" not in self._map_text(engine)
 
     def test_it_is_true(self):
         """Most units, and usually all six, really are that close."""

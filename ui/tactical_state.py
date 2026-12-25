@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
 from data.colors import DARK_GRAY, EQUIP_MSG, GRAY, PROMPT
-from data.regions import region_at
+from data.regions import region_of
 from engine.game_state import State
 from engine.keys import action_keys, cancel_keys, confirm_keys, is_action
 from engine.keys import move_keys as _move_keys
@@ -56,9 +56,9 @@ def _area_key(location: Location | None) -> str:
     return location.name if location else "the dungeon"
 
 
-def _area_seed(location_name: str) -> int:
-    """Deterministic seed for a place's layout, so the same place is always laid out the same."""
-    raw = hashlib.md5(f"{location_name}_0".encode(), usedforsecurity=False).hexdigest()[:8]
+def _area_seed(location_name: str, galaxy_seed: int = 0) -> int:
+    """Deterministic seed for a place's layout: always the same in one galaxy, and different in another."""
+    raw = hashlib.md5(f"{location_name}_{galaxy_seed}".encode(), usedforsecurity=False).hexdigest()[:8]
     return int(raw, 16)
 
 
@@ -100,8 +100,8 @@ class TacticalState(State):
 
         loc_name = self.location.name if self.location else "the dungeon"
         key = _area_key(self.location)
-        seed = _area_seed(loc_name)
-        region = region_at(self.depth)
+        seed = _area_seed(loc_name, engine.galaxy.seed if engine.galaxy else 0)
+        region = region_of(self.location, self.depth)
 
         # Environment and suit: from location data (galaxy sets vacuum for
         # derelicts/asteroids; starbases are pressurised unless breached).
@@ -153,16 +153,17 @@ class TacticalState(State):
             game_map = cached["game_map"]
             rooms = cached["rooms"]
             self.exit_pos = cached["exit_pos"]
-            respawn_creatures(
-                game_map,
-                rooms,
-                max_enemies=region.per_room,
-                max_total_enemies=region.per_place,
-                seed=None,
-                loc_type=loc_type,
-                depth=self.depth,
-                community=community_name,
-            )
+            if not getattr(self.location, "is_dreadnought", False):  # its garrison is all there is
+                respawn_creatures(
+                    game_map,
+                    rooms,
+                    max_enemies=region.per_room,
+                    max_total_enemies=region.per_place,
+                    seed=None,
+                    loc_type=loc_type,
+                    depth=self.depth,
+                    community=community_name,
+                )
         else:
             game_map, rooms, exit_pos = generate_dungeon(
                 width=layout.map_w,
@@ -334,9 +335,11 @@ class TacticalState(State):
         if consumed:
             # Creatures are left in: a revisit always finds the place lived in
             # again (see respawn_creatures), and these are its new residents.
+            # Only the Dreadnought's are never replaced.
             pristine = entry["pristine_entities"]
-            furnishings = [i for i in consumed if i < len(pristine) and pristine[i].ai is None]
-            remove_entities_at_indices(pristine, furnishings, game_map)
+            for_good = getattr(self.location, "is_dreadnought", False)
+            gone = [i for i in consumed if i < len(pristine) and (for_good or pristine[i].ai is None)]
+            remove_entities_at_indices(pristine, gone, game_map)
         self._put_back_left_items(game_map)
 
     def _put_back_left_items(self, game_map) -> None:

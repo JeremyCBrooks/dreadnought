@@ -8,6 +8,10 @@ curve can be seen, and changed, in one place. What turns up where is up to the
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import TYPE_CHECKING
+
+if TYPE_CHECKING:
+    from world.galaxy import Location
 
 
 @dataclass(frozen=True, slots=True)
@@ -42,7 +46,15 @@ REGIONS: tuple[Region, ...] = (
     Region(6, *_DEEP, per_room=3, per_place=16, boarding_chance=0.5, boarders=(4, 6)),
 )
 
+# Wherever the search happens to end, the last fight is the same size.
+DREADNOUGHT_REGION = Region(0, "The Dreadnought", "", per_room=2, per_place=12, boarding_chance=0.0, boarders=(0, 0))
+
 
 def region_at(depth: int) -> Region:
     """The region a place *depth* jumps from home lies in."""
     return next(region for region in reversed(REGIONS) if region.from_depth <= depth)
+
+
+def region_of(location: Location | None, depth: int) -> Region:
+    """What governs *location*, *depth* jumps out: its region, unless it is the Dreadnought, which is its own."""
+    return DREADNOUGHT_REGION if getattr(location, "is_dreadnought", False) else region_at(depth)

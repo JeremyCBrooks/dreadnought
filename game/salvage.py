@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import math
 from collections.abc import Callable
 from typing import TYPE_CHECKING
 
@@ -32,18 +33,35 @@ def _stow_dreadnought_core(engine: Engine, core: Entity) -> None:
     engine.message_log.add_message("Dreadnought core secured in cargo hold.", (255, 50, 50))
 
 
+# Clockwise from east, in the order of the angles atan2 gives on a map whose y grows southward.
+_COMPASS = ("east", "south-east", "south", "south-west", "west", "north-west", "north", "north-east")
+
+
 def nav_unit_hint(engine: Engine) -> str | None:
     """Where to look for the navigation units still missing, or None if there are none."""
     from world.galaxy import NAV_UNIT_RINGS
 
     ship = engine.ship
-    if ship is None or ship.nav_units >= ship.max_nav_units:
+    if ship is None or engine.galaxy is None or ship.nav_units >= ship.max_nav_units:
         return None
-    # "Most": a ring with no derelict passes its unit further out (see Galaxy).
+    here = engine.galaxy.systems[engine.galaxy.current_system]
+    nearest = engine.galaxy.nearest_nav_signal()
+    if nearest is None:
+        return (
+            f"No signal from any navigation unit. Most lie within {NAV_UNIT_RINGS[-1]} systems of home: explore there."
+        )
+    if nearest is here:
+        return "Strong signal: there is a navigation unit in this system."
+    away = here.distance_to(nearest)
     return (
-        f"Navigation units lie aboard derelicts, most within {NAV_UNIT_RINGS[-1]} systems of home. "
-        "Your ship picks up the signal of any in the same system."
+        f"Strongest signal: a navigation unit to the {_bearing(nearest.gx - here.gx, nearest.gy - here.gy)}, "
+        f"{away} system{'s' if away > 1 else ''} away."
     )
+
+
+def _bearing(dx: int, dy: int) -> str:
+    """The compass direction of an offset on the galaxy map, where y grows southward."""
+    return _COMPASS[round(math.atan2(dy, dx) / (math.pi / 4)) % len(_COMPASS)]
 
 
 def nav_signals(engine: Engine, system: StarSystem) -> list[Location]:

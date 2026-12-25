@@ -20,7 +20,7 @@ from data.colors import (
     WHITE,
 )
 from data.hazards import CONDITION_NOTES
-from data.regions import region_at
+from data.regions import region_of
 from engine.game_state import State
 
 if TYPE_CHECKING:
@@ -117,7 +117,7 @@ class BriefingState(State):
         y = by + 3
         console.print(x=bx + 2, y=y, string=f"Location: {self.location.name}", fg=PICKUP)
         y += 1
-        where = f"Type: {self.location.loc_type}   Region: {region_at(self.depth).name}"
+        where = f"Type: {self.location.loc_type}   Region: {region_of(self.location, self.depth).name}"
         console.print(x=bx + 2, y=y, string=where, fg=HEADER_TEXT)
         from game.creatures import community_of, threat_level
 
