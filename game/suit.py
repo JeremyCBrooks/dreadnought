@@ -74,11 +74,11 @@ HAZARD_SUIT = Suit(
     defense_bonus=1,
 )
 
-# Plate where an EVA suit has tanks: hard to hurt, but not for long outside.
+# Plate where an EVA suit has tanks: the only suit with both armour and air, but not for long outside.
 ARMOURED_SUIT = Suit(
     name="Armoured Suit",
     resistances={"vacuum": 35},
-    defense_bonus=2,
+    defense_bonus=1,
 )
 
 # On every ship's rack. Any other has to be found (an item of the same name) and brought home.

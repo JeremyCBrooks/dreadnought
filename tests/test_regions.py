@@ -213,8 +213,10 @@ class TestSuits:
         assert loaded.ship.suits == ["Armoured Suit"]
 
     def test_armour_costs_air(self):
+        """It is the only suit with both, and has less air than the suit made for it."""
         armoured, eva = suit_by_name("Armoured Suit"), suit_by_name("EVA Suit")
-        assert armoured.defense_bonus > max(suit.defense_bonus for suit in STANDARD_SUITS)
+        assert armoured.defense_bonus >= max(suit.defense_bonus for suit in STANDARD_SUITS)
+        assert not any(suit.defense_bonus and suit.has_protection("vacuum") for suit in STANDARD_SUITS)
         assert 0 < armoured.turns_left("vacuum") < eva.turns_left("vacuum")
 
     def test_every_suit_that_can_be_found_can_be_worn(self):
@@ -405,3 +407,24 @@ class TestGrowingStronger:
 
     def test_the_worst_of_the_pirates_keep_away_from_home(self):
         assert all(enemy_by_name(name).min_depth >= 2 for name in ("Pirate Captain", "Breacher", "Warden"))
+
+
+class TestDangerKeepsUpWithThePlayer:
+    """Gear and maximum HP grow over a run, so places have to get worse at every step out."""
+
+    def test_every_step_out_holds_more_than_the_last(self):
+        sizes = [region.per_place for region in REGIONS]
+        assert sizes == sorted(set(sizes))
+        assert sizes[-1] >= 3 * sizes[0]
+
+    def test_the_first_mission_is_the_smallest(self):
+        assert region_at(0).per_place <= 4
+        assert region_at(0).per_room == 1
+
+    def test_the_best_suit_softens_a_blow_without_shrugging_it_off(self):
+        from game.suit import ARMOURED_SUIT, EVA_SUIT
+
+        assert ARMOURED_SUIT.defense_bonus > EVA_SUIT.defense_bonus
+        for name in ("Pirate", "Mech Pirate", "Pirate Captain", "Warden", "Sentry Turret"):
+            foe = enemy_by_name(name)
+            assert foe.power - ARMOURED_SUIT.defense_bonus >= foe.power / 2, name
