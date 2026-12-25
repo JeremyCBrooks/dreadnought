@@ -10,7 +10,12 @@ import numpy as np
 from world import tile_types
 
 if TYPE_CHECKING:
+    from collections.abc import Iterable
+
     from game.entity import Entity
+
+# How much of its colour, and of the light on it, a thing keeps once it is only remembered.
+_REMEMBERED_BRIGHTNESS = 0.5
 
 
 class GameMap:
@@ -22,6 +27,8 @@ class GameMap:
         self.visible = np.full((width, height), fill_value=False, order="F")
         self.lit = np.full((width, height), fill_value=False, order="F")
         self.explored = np.full((width, height), fill_value=False, order="F")
+        # How each explored tile looked when it was last seen; drawn while it is out of sight.
+        self.memory = np.full((width, height), fill_value=tile_types.SHROUD, order="F")
         self.fully_lit = False
         self.fov_radius = 8
         self.has_space = False
@@ -371,13 +378,57 @@ class GameMap:
         iy = np.arange(self.height)[np.newaxis, :]
         mask = (ix - cx) ** 2 + (iy - cy) ** 2 <= radius * radius
         self.visible |= mask
+        self._see(mask)
+
+    def reveal_layout(self, tiles: Iterable[tuple[int, int]]) -> None:
+        """Put *tiles* on the player's map, unseen: the lie of the place, but not what is lying in it."""
+        mask = self._mask_of(tiles)
         self.explored |= mask
+        self.remember(mask, objects=False)
+
+    def update_memory(self, tiles: Iterable[tuple[int, int]]) -> None:
+        """Bring the player's memory of *tiles* up to date, leaving out any they have never seen."""
+        self.remember(self._mask_of(tiles) & self.explored)
+
+    def _mask_of(self, tiles: Iterable[tuple[int, int]]) -> np.ndarray:
+        mask = self._empty_bool_grid()
+        for x, y in tiles:
+            if self.in_bounds(x, y):
+                mask[x, y] = True
+        return mask
+
+    def _see(self, mask: np.ndarray) -> None:
+        """Explore the tiles in *mask* and remember them as they are now."""
+        self.explored |= mask
+        self.remember(mask)
+
+    def remember(self, mask: np.ndarray, *, objects: bool = True) -> None:
+        """Make the present look of the tiles in *mask* the one drawn while they are out of sight."""
+        look = self.tiles["lit" if self.fully_lit else "dark"].copy()
+        if objects:
+            for entity in self._in_drawing_order():
+                if self.in_bounds(entity.x, entity.y) and mask[entity.x, entity.y] and _stays_put(entity):
+                    look["ch"][entity.x, entity.y] = ord(entity.char)
+                    look["fg"][entity.x, entity.y] = _dimmed(entity.color)
+        if self.has_lights:
+            light = self.get_light_map() * _REMEMBERED_BRIGHTNESS
+            _add_light(look["fg"], look["bg"], light, mask & self._takes_light())
+        look["fg"][mask & self.airtight_doors()] = _dimmed(tile_types.PRESSURE_LIGHT)
+        self.memory[mask] = look[mask]
+
+    def _takes_light(self) -> np.ndarray:
+        """Tiles that light falls on: all but open space."""
+        return self.tiles["tile_id"] != int(tile_types.space["tile_id"])
+
+    def _in_drawing_order(self) -> list[Entity]:
+        """Entities from the bottom up: whatever blocks movement is drawn over what lies on the floor."""
+        return sorted(self.entities, key=lambda entity: entity.blocks_movement)
 
     def update_fov(self, x: int, y: int, radius: int | None = None) -> None:
         if self.debug_visible_all:
             self.visible[:] = True
             self.lit[:] = True
-            self.explored[:] = True
+            self._see(self.visible)
             return
 
         import tcod.map
@@ -398,7 +449,7 @@ class GameMap:
         dist_sq = (ix - x) ** 2 + (iy - y) ** 2
         self.lit[:] = self.visible & (dist_sq <= radius * radius)
 
-        self.explored |= self.visible
+        self._see(self.visible)
 
     SCAN_GLOW_DURATION = 3.0
 
@@ -438,22 +489,15 @@ class GameMap:
                 iy = np.arange(cam_y, cam_y + rh)[np.newaxis, :]
                 glow_mask = (ix - cx) ** 2 + (iy - cy) ** 2 <= radius * radius
 
-        # Tile appearance: lit=bright, visible-but-not-lit=dark, explored=dark/lit, else=shroud
+        # Tile appearance: lit=bright, visible-but-not-lit=dark, explored=as last seen, else=shroud
         lit_slice = self.lit[ms]
         vis_slice = self.visible[ms]
         exp_slice = self.explored[ms]
-        if self.fully_lit:
-            console.rgb[cs] = np.select(
-                condlist=[lit_slice, vis_slice, exp_slice],
-                choicelist=[self.tiles["light"][ms], self.tiles["dark"][ms], self.tiles["lit"][ms]],
-                default=tile_types.SHROUD,
-            )
-        else:
-            console.rgb[cs] = np.select(
-                condlist=[lit_slice, vis_slice, exp_slice],
-                choicelist=[self.tiles["light"][ms], self.tiles["dark"][ms], self.tiles["dark"][ms]],
-                default=tile_types.SHROUD,
-            )
+        console.rgb[cs] = np.select(
+            condlist=[lit_slice, vis_slice, exp_slice],
+            choicelist=[self.tiles["light"][ms], self.tiles["dark"][ms], self.memory[ms]],
+            default=tile_types.SHROUD,
+        )
 
         # Apply fading green tint to tiles within scan glow radius
         if glow_mask is not None and glow_alpha > 0:
@@ -469,29 +513,15 @@ class GameMap:
             bg[glow_mask, 1] = np.minimum(bg[glow_mask, 1].astype(np.int16) + bg_boost, 255).astype(np.uint8)
             bg[glow_mask, 2] = (bg[glow_mask, 2] * dim).astype(np.uint8)
 
-        # Apply colored light source tinting (fixed lights and glowing creatures)
+        # Apply colored light source tinting (fixed lights and glowing creatures).
+        # Remembered tiles already carry the light they were last seen in.
         if self.has_lights:
-            light_map = self.get_light_map()
-            light_slice = light_map[ms]  # (rw, rh, 3)
-            fg = console.rgb["fg"][cs]
-            bg = console.rgb["bg"][cs]
-            vis = self.visible[ms]
-            exp = self.explored[ms]
-            lit_mask = vis | exp
-            # Don't tint space tiles
-            if self.has_space:
-                space_tid = int(tile_types.space["tile_id"])
-                lit_mask = lit_mask & (self.tiles["tile_id"][ms] != space_tid)
-            # Reduce intensity for explored-but-not-visible tiles
-            strength = np.where(vis[..., np.newaxis], 1.0, 0.5)
-            tint = (light_slice * strength * 255).astype(np.int16)
-            fg[lit_mask] = np.clip(fg[lit_mask].astype(np.int16) + tint[lit_mask], 0, 255).astype(np.uint8)
-            bg[lit_mask] = np.clip(bg[lit_mask].astype(np.int16) + (tint[lit_mask] // 3), 0, 255).astype(np.uint8)
+            mask = (self.visible & self._takes_light())[ms]
+            _add_light(console.rgb["fg"][cs], console.rgb["bg"][cs], self.get_light_map()[ms], mask)
 
         # The light on a door that is holding the air in shows even in the dark.
         console.rgb["fg"][cs][vis_slice & self.airtight_doors()[ms]] = tile_types.PRESSURE_LIGHT
 
-        # Two-pass: non-blocking (items) first, then blocking entities on top
         def _draw_entity(entity):
             if not self.in_bounds(entity.x, entity.y):
                 return
@@ -504,12 +534,8 @@ class GameMap:
                 color = self._light_tint_color(color, entity.x, entity.y)
                 console.print(x=sx, y=sy, string=entity.char, fg=color)
 
-        for entity in self.entities:
-            if not entity.blocks_movement:
-                _draw_entity(entity)
-        for entity in self.entities:
-            if entity.blocks_movement:
-                _draw_entity(entity)
+        for entity in self._in_drawing_order():
+            _draw_entity(entity)
 
     @staticmethod
     def _glow_tint_color(
@@ -550,6 +576,26 @@ class GameMap:
         g = min(int(color[1] + tint[1] * 255), 255)
         b = min(int(color[2] + tint[2] * 255), 255)
         return (r, g, b)
+
+
+def _dimmed(color: tuple[int, int, int]) -> tuple[int, ...]:
+    return tuple(int(channel * _REMEMBERED_BRIGHTNESS) for channel in color)
+
+
+def _add_light(fg: np.ndarray, bg: np.ndarray, light: np.ndarray, mask: np.ndarray) -> None:
+    """Tint *fg* and *bg* in place with *light* (0-1 per channel) where *mask* is set."""
+    tint = (light[mask] * 255).astype(np.int16)
+    fg[mask] = np.clip(fg[mask].astype(np.int16) + tint, 0, 255).astype(np.uint8)
+    bg[mask] = np.clip(bg[mask].astype(np.int16) + tint // 3, 0, 255).astype(np.uint8)
+
+
+def _stays_put(entity: Entity) -> bool:
+    """True for a thing that can be expected where it was last seen, or a creature posing as one."""
+    from game.creatures import is_disguised
+
+    if entity.drifting or entity.decompression_moves > 0:
+        return False
+    return entity.fighter is None or is_disguised(entity)
 
 
 def _creature_description(entity) -> str:

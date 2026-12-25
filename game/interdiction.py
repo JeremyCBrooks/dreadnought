@@ -55,6 +55,7 @@ class Interdiction:
     connector_tiles: list[tuple[int, int]] = field(default_factory=list)
     attach_pos: tuple[int, int] | None = None  # player exterior_door in composite
     attach_direction: tuple[int, int] | None = None  # outward direction
+    breach_revealed: bool = False  # the way in has been put on the player's map
     # --- Restoration ---
     original_ship_map: Any | None = None  # GameMap; restored after resolve
     original_exit_pos: tuple[int, int] | None = None
@@ -215,6 +216,7 @@ def _apply_layout(interdiction: Interdiction, layout, ship) -> None:
     interdiction.connector_tiles = list(layout.corridor_tiles)
     interdiction.attach_pos = layout.player_airlock_pos
     interdiction.attach_direction = layout.direction
+    interdiction.breach_revealed = False
 
     # Track pirate-side entities/light_sources that were appended to the shared
     # player_map lists, so we can remove them on resolve.
@@ -418,6 +420,21 @@ def _carry_breaches_home(interdiction: Interdiction, player_map) -> None:
         player_map.open_hull_breach(x, y)
 
 
+def _carry_memory_home(interdiction: Interdiction, player_map) -> None:
+    """Let *player_map* keep what the player saw of their own ship while the craft was docked."""
+    from world import tile_types
+
+    composite = interdiction.composite_map
+    if composite is None or interdiction.player_offset is None:
+        return
+    pox, poy = interdiction.player_offset
+    region = (slice(pox, pox + player_map.width), slice(poy, poy + player_map.height))
+    # Outside the hull the composite may show the craft, which is gone.
+    aboard = player_map.tiles["tile_id"] != int(tile_types.space["tile_id"])
+    player_map.explored[aboard] = composite.explored[region][aboard]
+    player_map.memory[aboard] = composite.memory[region][aboard]
+
+
 def restore_original_ship_map(interdiction: Interdiction, ship) -> None:
     """Swap ``ship.game_map`` back to the original (pre-interdiction) map.
 
@@ -453,6 +470,7 @@ def restore_original_ship_map(interdiction: Interdiction, ship) -> None:
             ls.y -= poy
     # 3. The hull is as holed as it was on the composite, no more and no less.
     _carry_breaches_home(interdiction, pmap)
+    _carry_memory_home(interdiction, pmap)
     # 4. Swap the ship game_map back.
     ship.game_map = pmap
     ship.interior_offset = (0, 0)
@@ -527,16 +545,14 @@ def prepare_ship_entry(engine) -> None:
 
     game_map = engine.ship.game_map
     # Reveal the corridor + spawn-room tiles so the breach is visible
-    # on the map even before the player walks into FOV range.
-    for tx, ty in interdiction.connector_tiles:
-        if game_map.in_bounds(tx, ty):
-            game_map.explored[tx, ty] = True
-    if interdiction.craft_room is not None:
-        room = interdiction.craft_room
-        for tx in range(room.x1, room.x2 + 1):
-            for ty in range(room.y1, room.y2 + 1):
-                if game_map.in_bounds(tx, ty):
-                    game_map.explored[tx, ty] = True
+    # on the map even before the player walks into FOV range. Only the first
+    # time: after that the player remembers it as they left it.
+    if not interdiction.breach_revealed:
+        game_map.reveal_layout(interdiction.connector_tiles)
+        if interdiction.craft_room is not None:
+            room = interdiction.craft_room
+            game_map.reveal_layout((x, y) for x in range(room.x1, room.x2 + 1) for y in range(room.y1, room.y2 + 1))
+        interdiction.breach_revealed = True
     # Drop dead pirates from the roster, then re-attach the live ones.
     interdiction.pirate_entities = [p for p in interdiction.pirate_entities if p.fighter and p.fighter.hp > 0]
     for pirate in interdiction.pirate_entities:

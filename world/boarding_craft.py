@@ -203,10 +203,12 @@ def compose_ships(
     for x in range(player_map.width):
         for y in range(player_map.height):
             composite.tiles[player_offset[0] + x, player_offset[1] + y] = player_map.tiles[x, y]
-    composite.explored[
-        player_offset[0] : player_offset[0] + player_map.width,
-        player_offset[1] : player_offset[1] + player_map.height,
-    ] = player_map.explored
+    player_region = (
+        slice(player_offset[0], player_offset[0] + player_map.width),
+        slice(player_offset[1], player_offset[1] + player_map.height),
+    )
+    composite.explored[player_region] = player_map.explored
+    composite.memory[player_region] = player_map.memory
     # Pirate canvas can overlap the player's empty exterior region in the
     # composite (because we placed by hull-bbox, not canvas-bbox). Skip
     # pirate's space tiles so they don't trample player structures; the

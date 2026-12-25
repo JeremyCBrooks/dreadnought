@@ -227,3 +227,4 @@ class Ship:
             game_map.entities.remove(item)
         if floor_items:
             game_map.invalidate_entity_index()
+            game_map.update_memory((item.x, item.y) for item in floor_items)
