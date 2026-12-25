@@ -68,12 +68,12 @@ def test_credit_is_still_there_on_the_next_visit():
     engine, _ = new_game(1)
     station = find_location(engine, "starbase")
     _visit(engine, station)
-    _sell(engine, _keeper(engine, "Trader Bot"))
-    credit = _keeper(engine, "Trader Bot").ai_config["credit"]
+    _sell(engine, _keeper(engine, "Trader"))
+    credit = _keeper(engine, "Trader").ai_config["credit"]
     engine.pop_state()
     _visit(engine, station)
     assert credit > 0
-    assert _keeper(engine, "Trader Bot").ai_config["credit"] == credit
+    assert _keeper(engine, "Trader").ai_config["credit"] == credit
 
 
 def test_spent_credit_does_not_come_back():
@@ -82,12 +82,12 @@ def test_spent_credit_does_not_come_back():
     engine, _ = new_game(1)
     station = find_location(engine, "starbase")
     _visit(engine, station)
-    trader = _keeper(engine, "Trader Bot")
+    trader = _keeper(engine, "Trader")
     _sell(engine, trader)
     TradeState(trader).buy(engine, trader.ai_config["stock"].index("Med-kit"))
     engine.pop_state()
     _visit(engine, station)
-    assert _keeper(engine, "Trader Bot").ai_config["credit"] == 0
+    assert _keeper(engine, "Trader").ai_config["credit"] == 0
 
 
 def test_killing_the_medic_does_not_bring_a_restocked_one():
@@ -110,9 +110,9 @@ def test_a_reload_keeps_supplies_and_credit(leave_first):
     station = find_location(engine, "starbase")
     _visit(engine, station)
     _heal_once(engine, _keeper(engine, "Medic Drone"))
-    _sell(engine, _keeper(engine, "Trader Bot"))
+    _sell(engine, _keeper(engine, "Trader"))
     charges = _keeper(engine, "Medic Drone").ai_config["charges"]
-    credit = _keeper(engine, "Trader Bot").ai_config["credit"]
+    credit = _keeper(engine, "Trader").ai_config["credit"]
     if leave_first:
         engine.pop_state()
 
@@ -120,7 +120,7 @@ def test_a_reload_keeps_supplies_and_credit(leave_first):
     _visit(loaded, find_location(loaded, "starbase"))
 
     assert _keeper(loaded, "Medic Drone").ai_config["charges"] == charges < enemy_by_name("Medic Drone").service.uses
-    assert _keeper(loaded, "Trader Bot").ai_config["credit"] == credit > 0
+    assert _keeper(loaded, "Trader").ai_config["credit"] == credit > 0
 
 
 def test_each_place_keeps_its_own_accounts():

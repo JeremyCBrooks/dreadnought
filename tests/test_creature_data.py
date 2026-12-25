@@ -70,21 +70,22 @@ def test_every_chore_has_an_implementation():
     assert set(_CHORES) == CHORES
 
 
-class TestColonistsLookLikePeople:
-    def test_colonists_are_drawn_as_people(self):
-        assert enemy_by_name("Colonist").char == "@"
+class TestPeopleLookLikePeople:
+    @pytest.mark.parametrize("name", ["Colonist", "Trader"])
+    def test_settlers_and_traders_are_drawn_as_people(self, name):
+        assert enemy_by_name(name).char == "@"
 
-    def test_but_never_in_the_player_s_colour(self):
+    @pytest.mark.parametrize("name", ["Colonist", "Trader"])
+    def test_but_never_in_the_player_s_colour(self, name):
         from game.player_state import new_player
 
         player = new_player(0, 0)
-        colonist = enemy_by_name("Colonist")
-        assert colonist.color != player.color
+        person = enemy_by_name(name)
         # Clearly apart, not a near-white the eye would mistake for you.
-        assert sum(abs(a - b) for a, b in zip(colonist.color, player.color, strict=True)) >= 150
+        assert sum(abs(a - b) for a, b in zip(person.color, player.color, strict=True)) >= 150
 
     def test_only_people_share_the_player_s_glyph(self):
-        assert {c.name for c in ENEMIES if c.char == "@"} <= {"Colonist", "Rival Scavenger", "Hermit"}
+        assert {c.name for c in ENEMIES if c.char == "@"} <= {"Colonist", "Rival Scavenger", "Hermit", "Trader"}
 
 
 def test_no_creature_looks_like_a_light_or_reactor_core():

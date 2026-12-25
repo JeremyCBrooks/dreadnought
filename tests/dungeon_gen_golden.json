@@ -117,7 +117,7 @@
     "rooms": "1671216bf9adb7af",
     "map": "b314c988c1004799",
     "lights": "4132ba7c1951568d",
-    "entities": "e222fa82c20f73c7"
+    "entities": "e4257ed39b0a8c10"
   },
   "colony-1": {
     "structure": "2e6f7528d4e748ae",
@@ -157,7 +157,7 @@
     "rooms": "df4923edf0d3c330",
     "map": "da4a4e207e00cd8a",
     "lights": "1e0d2a985c88d597",
-    "entities": "cbbf4237a4f37145"
+    "entities": "0e8b4a8a94ec2db1"
   },
   "player_ship-1": {
     "structure": "d110ae29238c2fb8",
@@ -237,7 +237,7 @@
     "rooms": "936045b9cc507cea",
     "map": "9118462f81d7c2d3",
     "lights": "edba747b4eb9e0e8",
-    "entities": "ab6328b576e55f17"
+    "entities": "f393e79871c4a389"
   },
   "derelict-small_map": {
     "structure": "2e822478c1ab99b6",

@@ -92,7 +92,7 @@ class TestAtTheCounter:
 
         engine = make_engine()
         engine.player.inventory.extend(items)
-        trader = build_enemy(enemy_by_name("Trader Bot"), 6, 5, random.Random(0))
+        trader = build_enemy(enemy_by_name("Trader"), 6, 5, random.Random(0))
         engine.game_map.entities.append(trader)
         shop = TradeState(trader)
         engine.push_state(shop)

@@ -1,4 +1,4 @@
-"""Trade overlay: barter with a Trader Bot, selling what you carry for credit and spending it on its stock."""
+"""Trade overlay: barter with a Trader, selling what you carry for credit and spending it on its stock."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""The Dreadnought's own guardians, and creatures you can deal with: Medic Drone, Hermit, Trader Bot."""
+"""The Dreadnought's own guardians, and creatures you can deal with: Medic Drone, Hermit, Trader."""
 
 from __future__ import annotations
 
@@ -10,6 +10,7 @@ import pytest
 
 from data.enemies import COMMUNITIES, DREADNOUGHT, enemy_by_name
 from data.items import ITEMS, SALVAGE_ITEMS, SCANNERS, TRADE_VALUES, item_definition
+from data.names import WRECK_LOC_TYPE
 from game.actions import InteractAction, MeleeAction
 from game.entity import Entity, Fighter
 from game.factories import build_enemy, build_item_entity
@@ -94,14 +95,14 @@ def _members(loc_type: str, community: str) -> tuple[str, ...]:
 
 
 class TestServicesInGeneral:
-    @pytest.mark.parametrize("species", ["Medic Drone", "Hermit", "Trader Bot"])
+    @pytest.mark.parametrize("species", ["Medic Drone", "Hermit", "Trader"])
     def test_look_mode_offers_to_interact(self, species):
         engine, _ = _arena()
         _spawn(engine, species, 6, 6)
         text = " ".join(line for line, _ in engine.game_map.describe_at(6, 6))
         assert f"{species} (" in text and "[e]" in text
 
-    @pytest.mark.parametrize("species", ["Medic Drone", "Hermit", "Trader Bot"])
+    @pytest.mark.parametrize("species", ["Medic Drone", "Hermit", "Trader"])
     def test_listed_as_harmless_company(self, species):
         from game.scanner import build_nearby_entries
 
@@ -188,16 +189,16 @@ class TestTradeData:
             assert TRADE_VALUES.get(definition.name, 0) > 0, definition.name
 
     def test_the_trader_stocks_real_goods(self):
-        stock = enemy_by_name("Trader Bot").stock
+        stock = enemy_by_name("Trader").stock
         assert stock
         for name in stock:
             assert item_definition(name)
 
 
-class TestTraderBot:
+class TestTrader:
     def _shop(self, *carried: str):
         engine, player = _arena()
-        trader = _spawn(engine, "Trader Bot", 3, 2)
+        trader = _spawn(engine, "Trader", 3, 2)
         for name in carried:
             player.inventory.append(build_item_entity(item_definition(name)))
         InteractAction(1, 0).perform(engine, player)
@@ -207,8 +208,64 @@ class TestTraderBot:
         (shop,) = engine.pushed
         return engine, player, trader, shop
 
-    def test_runs_the_station_shop(self):
-        assert "Trader Bot" in _members("starbase", "Skeleton crew")
+    @pytest.mark.parametrize("loc_type", ["derelict", WRECK_LOC_TYPE, "starbase", "colony"])
+    def test_calls_at_every_peaceful_ship_station_and_colony_and_no_other(self, loc_type):
+        for community in COMMUNITIES[loc_type]:
+            assert ("Trader" in community.members) == community.peaceful, community.name
+
+    @pytest.mark.parametrize(
+        ("loc_type", "community"),
+        [("derelict", "Silent wreck"), ("starbase", "Skeleton crew"), ("colony", "Holdouts")],
+    )
+    def test_turns_up_there_alone_and_not_every_time(self, loc_type, community):
+        from world.dungeon_gen import generate_dungeon
+
+        counts = {
+            self._traders(generate_dungeon(seed=seed, loc_type=loc_type, max_enemies=1, community=community)[0])
+            for seed in range(1, 31)
+        }
+        assert counts == {0, 1}
+
+    @pytest.mark.parametrize("community", ["Scavenger camp", "Glowmoth roost"])
+    def test_turns_up_aboard_settled_pirate_wrecks(self, community):
+        from game.wreck import WreckRecord, build_wreck_map
+        from world.dungeon_gen import respawn_creatures
+
+        game_map, rooms, _ = build_wreck_map(WreckRecord(ship_seed=1))
+        counts = set()
+        for seed in range(1, 31):
+            respawn_creatures(game_map, rooms, max_enemies=1, seed=seed, loc_type=WRECK_LOC_TYPE, community=community)
+            counts.add(self._traders(game_map))
+        assert counts == {0, 1}
+
+    @staticmethod
+    def _traders(game_map) -> int:
+        return sum(1 for e in game_map.entities if e.name == "Trader")
+
+    def test_is_a_person(self):
+        trader = enemy_by_name("Trader")
+        assert trader.char == "@"
+        assert trader.organic
+
+    def test_walks_around(self):
+        engine, player = _arena()
+        trader = _spawn(engine, "Trader", 12, 8)
+        visited = set()
+        for _ in range(40):
+            trader.ai.perform(trader, engine)
+            visited.add((trader.x, trader.y))
+        assert len(visited) > 5
+        assert player.fighter.hp == player.fighter.max_hp
+
+    def test_still_trades_after_walking_off(self):
+        engine, player = _arena()
+        trader = _spawn(engine, "Trader", 12, 8)
+        while (trader.x, trader.y) == (12, 8):
+            trader.ai.perform(trader, engine)
+        player.x, player.y = trader.x - 1, trader.y
+        engine.game_map.invalidate_entity_index()
+        InteractAction(1, 0).perform(engine, player)
+        assert engine.screen_request == ("trade", trader)
 
     def test_interacting_opens_the_trade_screen(self):
         from ui.trade_state import TradeState
@@ -280,7 +337,7 @@ def test_pressing_interact_beside_a_trader_in_a_mission_opens_the_shop():
         if engine.game_map.is_walkable(player.x + dx, player.y + dy)
         and not engine.game_map.get_blocking_entity(player.x + dx, player.y + dy)
     )
-    trader = build_enemy(enemy_by_name("Trader Bot"), *spot, random.Random(0))
+    trader = build_enemy(enemy_by_name("Trader"), *spot, random.Random(0))
     engine.game_map.entities.append(trader)
     engine.game_map.invalidate_entity_index()
     interact_key = next(iter(action_keys()["interact"][0]))

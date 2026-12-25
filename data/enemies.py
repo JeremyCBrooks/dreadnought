@@ -900,18 +900,19 @@ ENEMIES: list[EnemyDef] = [
         service=Service(kind="nav_hint"),
     ),
     EnemyDef(
-        char="$",
+        char="@",
         color=(255, 215, 0),
-        name="Trader Bot",
+        name="Trader",
         max_per_place=1,
         hp=8,
         defense=2,
         power=0,
-        organic=False,
-        gore_color=_MACHINE_OIL,
-        description="A bolted-down vending unit that still barters. Sell it what you don't need, buy what you do.",
+        organic=True,
+        gore_color=_ORGANIC_RED,
+        description="A travelling merchant with a heavy pack. Sell them what you don't need, buy what you do.",
         temperament="docile",
-        move_speed=0,
+        can_open_doors=True,
+        move_speed=3,
         spawn_weight=3,
         service=Service(kind="trade"),
         stock=("Med-kit", "Repair Kit", "O2 Canister", "Hull Patch", "Low-power Blaster", "Advanced Scanner"),
@@ -973,7 +974,7 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
         Community(
             "Silent wreck",
             "Power is out and nothing answers our hails. Readings show only small life.",
-            ("Glowmoth", "Custodian", "Ship's Cat", "Rival Scavenger"),
+            ("Glowmoth", "Custodian", "Ship's Cat", "Rival Scavenger", "Trader"),
             weight=15,
         ),
         Community(
@@ -1016,7 +1017,7 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
         Community(
             "Skeleton crew",
             "The station is quiet. A few maintenance systems are still running.",
-            ("Custodian", "Ship's Cat", "Rival Scavenger", "Medic Drone", "Trader Bot"),
+            ("Custodian", "Ship's Cat", "Rival Scavenger", "Medic Drone", "Trader"),
             weight=30,
         ),
         Community(
@@ -1049,7 +1050,7 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
         Community(
             "Holdouts",
             "Settlers still live here. They are wary of strangers, but not hostile.",
-            ("Colonist", "Bloat Grazer", "Ship's Cat", "Spore Drifter", "Medic Drone"),
+            ("Colonist", "Bloat Grazer", "Ship's Cat", "Spore Drifter", "Medic Drone", "Trader"),
             weight=35,
         ),
         Community(
@@ -1113,13 +1114,13 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
         Community(
             "Scavenger camp",
             "Someone else has found your wreck and is stripping it.",
-            ("Rival Scavenger", "Ship's Cat", "Glowmoth"),
+            ("Rival Scavenger", "Ship's Cat", "Glowmoth", "Trader"),
             weight=30,
         ),
         Community(
             "Glowmoth roost",
             "The wreck glows faintly. Moths have moved into the dark.",
-            ("Glowmoth", "Echo Flitter"),
+            ("Glowmoth", "Echo Flitter", "Trader"),
             weight=30,
         ),
     ),

@@ -250,7 +250,7 @@ class TestNoAccidents:
         assert step.perform(engine, engine.player) == 1
         assert engine.player.drifting
 
-    @pytest.mark.parametrize("name", ["Trader Bot", "Colonist", "Custodian", "Bloat Grazer"])
+    @pytest.mark.parametrize("name", ["Trader", "Colonist", "Custodian", "Bloat Grazer"])
     def test_attacking_someone_who_means_no_harm_asks_first(self, name):
         engine = _corridor(breach=None)
         engine.player.x = 3

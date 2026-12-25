@@ -99,7 +99,7 @@ class TestWhereTheyShow:
         from ui.trade_state import TradeState
 
         engine = _mission()
-        trader = make_creature(name="Trader Bot")
+        trader = make_creature(name="Trader")
         trader.ai_config = {**(trader.ai_config or {}), "stock": ["Hull Patch"], "credit": 0}
         state = TradeState(trader)
         assert item_note(engine.player.inventory[0].item) in _shown(state, engine)
