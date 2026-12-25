@@ -43,6 +43,7 @@ You set out with a Bent Pipe, a Med-kit and an O2 Canister. You will die, but th
 - **Feuds** - where two sides are fighting, each goes for whichever foe is nearer, you or the other side
 - **Pressure lights** - a red light on a door means vacuum behind it. The game asks before you do anything that would kill you outright
 - **Rest** - every jump heals 2 HP
+- **The Dreadnought** - a different ship every game. What you destroy aboard it is not replaced, so you can fall back, recover and return
 - **Fuel** - reactor cores and Fuel Cells
 - **The death screen** names what killed you
 
