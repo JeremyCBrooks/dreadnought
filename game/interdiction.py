@@ -155,19 +155,18 @@ def should_attempt_interdiction(system, ship, galaxy, rng) -> bool:
 # ---------------------------------------------------------------------------
 
 
-def _pirate_definitions(depth: int) -> list:
-    """The creatures that crew boarding craft *depth* jumps from home."""
-    from data.enemies import BOARDING, COMMUNITIES
+def _pirate_definitions(depth: int, rng) -> list:
+    """One of the crews that board ships *depth* jumps from home."""
+    from data.enemies import BOARDING, pick_community
 
-    (crew,) = COMMUNITIES[BOARDING]
-    return crew.creatures(depth)
+    return pick_community(BOARDING, rng, depth=depth).creatures(depth)
 
 
 def _spawn_pirates_in_room(craft_room, game_map, rng, count, depth: int = 0) -> list:
     """Build *count* pirate Entities placed at distinct walkable tiles inside *craft_room*."""
     from game.factories import build_enemy
 
-    defns = _pirate_definitions(depth)
+    defns = _pirate_definitions(depth, rng)
     if not defns:
         return []
 

@@ -10,6 +10,8 @@ from data.colors import EQUIP_MSG
 if TYPE_CHECKING:
     from engine.game_state import Engine
     from game.entity import Entity
+    from world.galaxy import Location, StarSystem
+    from world.game_map import GameMap
 
 type SalvageHandler = Callable[[Engine, Entity], None]
 
@@ -38,7 +40,32 @@ def nav_unit_hint(engine: Engine) -> str | None:
     if ship is None or ship.nav_units >= ship.max_nav_units:
         return None
     # "Most": a ring with no derelict passes its unit further out (see Galaxy).
-    return f"Navigation units lie aboard derelicts, most within {NAV_UNIT_RINGS[-1]} systems of home."
+    return (
+        f"Navigation units lie aboard derelicts, most within {NAV_UNIT_RINGS[-1]} systems of home. "
+        "Your ship picks up the signal of any in the same system."
+    )
+
+
+def nav_signals(engine: Engine, system: StarSystem) -> list[Location]:
+    """The places in *system* with a navigation unit the ship still needs."""
+    if engine.ship is None or engine.ship.nav_units >= engine.ship.max_nav_units:
+        return []
+    return [location for location in system.locations if getattr(location, "nav_signal", False)]
+
+
+def holds_nav_unit(game_map: GameMap, player: Entity | None = None) -> bool:
+    """True if there is a navigation unit anywhere on *game_map* but on *player*: lying about, stowed or carried."""
+
+    def is_unit(item: dict | None) -> bool:
+        return (item or {}).get("type") == "nav_unit"
+
+    return any(
+        is_unit(entity.item)
+        or is_unit((entity.interactable or {}).get("loot"))
+        or any(is_unit(carried.item) for carried in entity.inventory)
+        for entity in game_map.entities
+        if entity is not player
+    )
 
 
 def reveal_dreadnought_if_ready(engine: Engine) -> None:

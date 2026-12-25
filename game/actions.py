@@ -70,7 +70,8 @@ def _apply_damage_and_death(
         if target is engine.player:
             engine.message_log.add_message("You die...", DEATH_MSG)
         else:
-            engine.message_log.add_message(f"The {target.name} is destroyed!", ENEMY_DEATH)
+            if attacker is engine.player or engine.game_map.visible[target.x, target.y]:
+                engine.message_log.add_message(f"The {target.name} is destroyed!", ENEMY_DEATH)
             if target.inventory:
                 from game.helpers import drop_belongings
 
@@ -98,9 +99,14 @@ def _attack_message(
     if entity is engine.player:
         msg = f"You {player_verb} the {target.name} for {damage} damage."
         color = player_color
-    else:
+    elif target is engine.player:
         msg = f"The {entity.name} {enemy_verb} you for {damage} damage."
         color = enemy_color
+    else:
+        from game.creatures import announce
+
+        announce(engine, target.x, target.y, f"The {entity.name} {enemy_verb} the {target.name} for {damage} damage.")
+        return
     engine.message_log.add_message(msg, color)
 
 
@@ -536,7 +542,7 @@ class RangedAction(Action):
             return 0
 
         # Check FOV
-        if not engine.game_map.visible[self.target.x, self.target.y]:
+        if entity is engine.player and not engine.game_map.visible[self.target.x, self.target.y]:
             _warn_player(engine, entity, "Target not visible.")
             return 0
 

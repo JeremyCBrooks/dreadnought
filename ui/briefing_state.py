@@ -12,6 +12,7 @@ from data.colors import (
     HEADER_TITLE,
     NEUTRAL,
     PICKUP,
+    THREAT_EXTREME,
     THREAT_HIGH,
     THREAT_LOW,
     THREAT_MODERATE,
@@ -26,28 +27,6 @@ if TYPE_CHECKING:
     from engine.game_state import Engine
     from game.suit import Suit
     from world.galaxy import Location
-
-
-def _threat_score(env: dict | None, depth: int, hostiles: bool = True) -> int:
-    """Compute a numeric threat score from environment hazards and depth.
-
-    Scores each hazard's severity, adds depth-based enemy pressure (only
-    where something hostile lives), and returns the total.
-    """
-    score = depth if hostiles else 0  # deeper systems have tougher enemies
-    if env:
-        score += sum(env.values())
-    return score
-
-
-def _threat_level(env: dict | None, depth: int, hostiles: bool = True) -> str:
-    """Return threat level label from location properties."""
-    score = _threat_score(env, depth, hostiles)
-    if score <= 1:
-        return "LOW"
-    if score <= 3:
-        return "MODERATE"
-    return "HIGH"
 
 
 def _suit_summary(suit: Suit) -> str:
@@ -140,7 +119,7 @@ class BriefingState(State):
         y += 1
         where = f"Type: {self.location.loc_type}   Region: {region_at(self.depth).name}"
         console.print(x=bx + 2, y=y, string=where, fg=HEADER_TEXT)
-        from game.creatures import community_of
+        from game.creatures import community_of, threat_level
 
         community = community_of(self.location)
 
@@ -158,8 +137,13 @@ class BriefingState(State):
         env = dict(self.location.environment or {})
 
         y += 2
-        threat = _threat_level(env, self.depth, hostiles=community is None or not community.peaceful)
-        threat_color = {"LOW": THREAT_LOW, "MODERATE": THREAT_MODERATE, "HIGH": THREAT_HIGH}
+        threat = threat_level(community, self.depth)
+        threat_color = {
+            "LOW": THREAT_LOW,
+            "MODERATE": THREAT_MODERATE,
+            "HIGH": THREAT_HIGH,
+            "EXTREME": THREAT_EXTREME,
+        }
         console.print(x=bx + 2, y=y, string=f"Threat Level: {threat}", fg=threat_color.get(threat, NEUTRAL))
 
         y += 2

@@ -351,7 +351,9 @@ class TacticalState(State):
         if self.location is None or not hasattr(self.location, "tile_changes"):
             return
         from game.helpers import altered_item_indices, changed_tiles, items_left_behind, missing_entity_indices
+        from game.salvage import holds_nav_unit
 
+        self.location.nav_signal = holds_nav_unit(engine.game_map, engine.player)
         wreck = getattr(self.location, "wreck", None)
         if wreck is not None:
             wreck.refresh(engine.game_map)
@@ -609,10 +611,14 @@ class TacticalState(State):
             return
 
         position = (engine.player.x, engine.player.y)
-        for _ in range(consumed):
+        for tick in range(consumed):
+            engine.player_committed = tick > 0
             self._after_player_turn(engine)
             if engine.current_state is not self:
-                return
+                break
+        engine.player_committed = False
+        if engine.current_state is not self:
+            return
 
         self._update_fov_with_scan(engine)
         if moved or (engine.player.x, engine.player.y) != position:

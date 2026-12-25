@@ -265,9 +265,9 @@ def _populate_rooms(
     sense together; *community* names it, otherwise one is drawn from *rng*.
     """
     from data.enemies import community_named, pick_community
-    from game.creatures import acclimatise
+    from game.creatures import acclimatise, take_sides
 
-    chosen = community_named(community) if community else pick_community(loc_type, rng)
+    chosen = community_named(community) if community else pick_community(loc_type, rng, depth=depth)
     pool = chosen.creatures(depth) if chosen else []
     total_spawned = 0
     for room in rooms:
@@ -283,4 +283,6 @@ def _populate_rooms(
             remaining=remaining,
             pool=pool,
         )
+    if chosen:
+        take_sides(game_map, chosen)
     acclimatise(game_map)

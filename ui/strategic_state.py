@@ -14,6 +14,7 @@ from data.colors import (
     HEADER_SEP,
     HEADER_TEXT,
     HP_GREEN,
+    INTERACT_SAFE,
     LOCATION_NAME,
     LOCATION_UNVISITED,
     LOCATION_VISITED,
@@ -24,7 +25,7 @@ from data.colors import (
 )
 from data.regions import region_at
 from engine.game_state import State
-from game.salvage import refuel_from_hold
+from game.salvage import nav_signals, refuel_from_hold
 from ui.helm_console import Gauge, KeyHint, Span, gauge_spans, keycap_spans, print_spans, ratio_color, spans_width
 
 if TYPE_CHECKING:
@@ -114,6 +115,7 @@ _MARGIN = 2
 _GAUGE_GAP = 2
 _COLUMN_GAP = "   "
 _STATUS_LABELS: dict[bool, str] = {True: "visited", False: "unvisited"}
+_SIGNAL_LABEL = "nav signal"
 
 
 @dataclass(frozen=True)
@@ -352,6 +354,8 @@ class StrategicState(State):
                 engine.message_log.add_message(docking_alert(docked), WARNING)
         else:
             self.galaxy.arrive_at(dest_name)
+        for location in nav_signals(engine, self.galaxy.systems[dest_name]):
+            engine.message_log.add_message(f"You pick up a navigation signal from {location.name}.", INTERACT_SAFE)
         self.selected = 0
         if self._life_between_jumps(engine):
             return
@@ -506,7 +510,7 @@ class StrategicState(State):
         loc_y = compass_bottom + 1
         loc_active = self.focus == "locations"
         self._render_section_header(console, loc_y, "LOCATIONS", loc_active)
-        self._render_locations(console, system, layout, loc_y + 2, loc_active)
+        self._render_locations(console, engine, system, layout, loc_y + 2, loc_active)
 
         # Window: star + starfield, untouched by any text
         render_viewport(
@@ -544,13 +548,16 @@ class StrategicState(State):
             console.print(x=0, y=y, string="▌", fg=FOCUS_MARKER)
         console.print(x=_MARGIN, y=y, string=title, fg=HEADER_TEXT if active else CONSOLE_IDLE)
 
-    def _render_locations(self, console: Any, system: Any, layout: HelmLayout, top_y: int, active: bool) -> None:
+    def _render_locations(
+        self, console: Any, engine: Engine, system: Any, layout: HelmLayout, top_y: int, active: bool
+    ) -> None:
         """List the system's locations as aligned name / type / status columns."""
         locations = system.locations
         if not locations:
             return
         type_w = max(len(loc.loc_type) for loc in locations)
-        status_w = max(len(label) for label in _STATUS_LABELS.values())
+        signals = nav_signals(engine, system)
+        status_w = max(len(label) for label in (*_STATUS_LABELS.values(), _SIGNAL_LABEL))
         cursor_w = 2
         room = layout.text_width - cursor_w - type_w - status_w - 2 * len(_COLUMN_GAP)
         name_w = max(1, min(max(len(loc.name) for loc in locations), room))
@@ -559,17 +566,20 @@ class StrategicState(State):
         first = max(0, min(self.selected - max_locs + 1, len(locations) - max_locs))
         for row, loc in enumerate(locations[first : first + max_locs]):
             selected = first + row == self.selected
+            status = _SIGNAL_LABEL if loc in signals else _STATUS_LABELS[bool(loc.visited)]
             if active:
                 name_color = WHITE if selected else LOCATION_NAME
                 type_color = CONSOLE_LABEL
                 status_color = LOCATION_VISITED if loc.visited else LOCATION_UNVISITED
+                if loc in signals:
+                    status_color = INTERACT_SAFE
             else:
                 name_color = type_color = status_color = CONSOLE_IDLE
             spans: list[Span] = [
                 ("► " if selected else "  ", FOCUS_MARKER if active else CONSOLE_IDLE),
                 (_fit(loc.name, name_w), name_color),
                 (_COLUMN_GAP + _fit(loc.loc_type, type_w), type_color),
-                (_COLUMN_GAP + _STATUS_LABELS[bool(loc.visited)], status_color),
+                (_COLUMN_GAP + status, status_color),
             ]
             print_spans(console, _MARGIN, top_y + row, spans)
 

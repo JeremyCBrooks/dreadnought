@@ -82,6 +82,7 @@ class MockEngine:
         self.environment = environment
         self.active_effects = []
         self.killed_by = None
+        self.player_committed = False
         self.area_cache = {}
         self._state_stack = []
         self.saved_player = None

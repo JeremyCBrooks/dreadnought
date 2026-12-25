@@ -237,7 +237,7 @@ class TestLowGravityOrganicEnemy:
         assert player.fighter.hp <= 20 - 4
 
     def test_ranged_attack_unaffected_by_cooldown(self):
-        """Ranged organic enemy fires every turn in low gravity."""
+        """Low gravity slows a creature's steps, not its aim: it still fires every other turn."""
         gm = make_arena()
         player = Entity(x=2, y=5, name="Player", fighter=Fighter(20, 20, 0, 1))
         blaster = Entity(
@@ -257,9 +257,10 @@ class TestLowGravityOrganicEnemy:
         for _ in range(4):
             old_hp = player.fighter.hp
             pirate.ai.perform(pirate, engine)
+            engine.turn_counter += 1
             if player.fighter.hp < old_hp:
                 hits += 1
-        assert hits == 4, "Should fire every turn regardless of cooldown"
+        assert hits == 2, "Should aim and fire by turns regardless of cooldown"
 
     def test_wander_slowed_in_low_gravity(self):
         """Organic enemy wandering is slowed by low gravity."""

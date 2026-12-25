@@ -29,6 +29,7 @@ _DEFAULTS = {
 }
 
 ACTION_COST = 4  # energy needed per movement action
+_AIMING = "aimed_on"  # ai_config key: the turn a creature with a gun took aim
 _STOLEN_LOOT_FLEE_BOOST = 0.2  # extra flee threshold when carrying stolen items
 
 
@@ -391,13 +392,14 @@ class CreatureAI:
 
     # ---- attack ----
 
-    def _attack(self, owner: Entity, engine: Engine) -> None:
+    def _attack(self, owner: Entity, engine: Engine, target: Entity | None = None) -> None:
+        """Strike, shoot or blow up at *target* (by default the player), whichever *owner* can do from here."""
         from game.creatures import temperament_of
         from game.helpers import chebyshev
 
         if not temperament_of(owner).attacks:
             return
-        target = engine.player
+        target = target or engine.player
         if owner.ai_config.get("detonates") and chebyshev(owner.x, owner.y, target.x, target.y) <= 1:
             from game.creatures import detonate
 
@@ -412,23 +414,81 @@ class CreatureAI:
             owner.ai_energy = 0
             return
 
-        if self._can_shoot_player(owner, engine):
+        if self._can_shoot(owner, engine, target):
             from game.actions import RangedAction
 
+            if not self._has_aimed(owner, engine, target):
+                return
             RangedAction(target).perform(engine, owner)
             owner.ai_energy = 0
 
-    def _can_shoot_player(self, owner: Entity, engine: Engine) -> bool:
-        """True if the creature has a loaded ranged weapon, the range and a clear line to the player."""
+    @staticmethod
+    def _has_aimed(owner: Entity, engine: Engine, target: Entity) -> bool:
+        """True if *owner* took aim last turn and may fire now. Otherwise it takes aim, and that is its turn.
+
+        So nobody is ever shot without warning: the player always gets to act
+        in between, to duck out of sight, close in, or fire first. While they
+        are caught up in something that takes several turns, it holds its aim.
+        """
+        from game.creatures import announce
+
+        has_aim = owner.ai_config.pop(_AIMING, None) == engine.turn_counter - 1
+        if has_aim and not engine.player_committed:
+            return True
+        owner.ai_config[_AIMING] = engine.turn_counter
+        owner.ai_energy = 0
+        if has_aim:
+            return False
+        if target is engine.player:
+            engine.message_log.add_message(f"The {owner.name} takes aim at you!", WARNING)
+        else:
+            announce(engine, owner.x, owner.y, f"The {owner.name} takes aim at the {target.name}.")
+        return False
+
+    def _can_shoot(self, owner: Entity, engine: Engine, target: Entity) -> bool:
+        """True if the creature has a loaded ranged weapon, the range and a clear line to *target*."""
         from game.helpers import chebyshev, get_equipped_ranged_weapon, has_clear_shot
 
         weapon = get_equipped_ranged_weapon(owner)
         if not weapon:
             return False
-        target = engine.player
         if chebyshev(owner.x, owner.y, target.x, target.y) > weapon.item.get("range", 5):
             return False
         return has_clear_shot(engine.game_map, owner.x, owner.y, target.x, target.y)
+
+    # ---- feuds ----
+
+    def _fight_rival(self, owner: Entity, engine: Engine) -> bool:
+        """Go for a rival in sight, unless the player is the nearer foe. Returns True if that was its turn."""
+        from game.creatures import nearest_rival, temperament_of
+        from game.helpers import chebyshev
+
+        temperament = temperament_of(owner)
+        if not owner.ai_config.get("rivals") or not temperament.attacks:
+            return False
+        if owner.fighter.hp <= owner.fighter.max_hp * self._cfg(owner, "flee_threshold"):
+            return False  # in no state to pick a fight
+        rival = nearest_rival(engine, owner)
+        if rival is None:
+            return False
+        distance = chebyshev(owner.x, owner.y, rival.x, rival.y)
+        player = engine.player
+        if (
+            temperament.attacks_on_sight
+            and chebyshev(owner.x, owner.y, player.x, player.y) <= distance
+            and self._can_see_player(owner, engine)
+        ):
+            return False
+        if distance <= 1 or self._can_shoot(owner, engine, rival):
+            self._attack(owner, engine, rival)
+            return True
+        moved = False
+        while self._can_spend_move(owner, engine):
+            path = self._compute_path(owner, engine, (rival.x, rival.y))
+            if len(path) < 2 or not self._move_along_path(owner, engine, path):
+                break
+            moved = True
+        return moved
 
     # ---- main perform ----
 
@@ -439,7 +499,9 @@ class CreatureAI:
         self._cached_cost = None  # clear per-turn cost cache
 
         handler = self._STATE_HANDLERS.get(owner.ai_state)
-        if handler is not None:
+        if owner.ai_state in ("wandering", "hunting") and self._fight_rival(owner, engine):
+            owner.ai_wander_goal = None
+        elif handler is not None:
             handler(self, owner, engine)
         if owner.fighter and owner.fighter.hp > 0 and owner in engine.game_map.entities:
             tend_brood(engine, owner)
@@ -578,7 +640,7 @@ class CreatureAI:
         # Ranged attack if we can see the player (not gated by energy). Seeing
         # is not enough: glass is transparent but stops a shot, and then the
         # creature has to walk round rather than stand there.
-        if can_see and self._can_shoot_player(owner, engine):
+        if can_see and self._can_shoot(owner, engine, target):
             self._attack(owner, engine)
             return
 

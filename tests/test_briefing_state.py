@@ -1,11 +1,17 @@
 """Tests for BriefingState."""
 
+import pytest
 import tcod.event
 
+from data.enemies import COMMUNITIES, community_named
+from data.names import LOCATION_TYPES
+from data.regions import region_at
 from engine.game_state import Engine, State
+from game.creatures import temperament_of, threat_level
 from game.ship import Ship
 from game.suit import EVA_SUIT
-from ui.briefing_state import BriefingState, _threat_level, _threat_score
+from ui.briefing_state import BriefingState
+from world.dungeon_gen import generate_dungeon
 from world.galaxy import Location
 
 
@@ -21,29 +27,57 @@ def _make_engine():
     return engine
 
 
-def test_threat_level_low_no_hazards():
-    assert _threat_level(None, depth=0) == "LOW"
-    assert _threat_level({}, depth=1) == "LOW"
+class TestThreat:
+    """The rating is about who is there and how far out it is, not about routine conditions."""
 
+    @staticmethod
+    def _rating(community: str | None, depth: int) -> str:
+        return threat_level(community_named(community) if community else None, depth)
 
-def test_threat_level_low_mild_hazard():
-    assert _threat_level({"vacuum": 1}, depth=0) == "LOW"
+    @pytest.mark.parametrize("name", ["Silent wreck", "Skeleton crew", "Quiet rock", "Holdouts"])
+    def test_a_peaceful_place_is_low_however_far_out(self, name):
+        assert self._rating(name, 0) == self._rating(name, 9) == "LOW"
 
+    def test_an_empty_place_is_low(self):
+        assert self._rating(None, 9) == "LOW"
 
-def test_threat_level_moderate():
-    assert _threat_level({"vacuum": 1}, depth=1) == "MODERATE"
-    assert _threat_level({"radiation": 2}, depth=0) == "MODERATE"
+    def test_the_same_kind_of_place_is_worse_further_out(self):
+        order = ["LOW", "MODERATE", "HIGH", "EXTREME"]
+        for name in ("Pirate hideout", "Rogue systems", "Raided", "Infested hulk"):
+            ratings = [order.index(self._rating(name, depth)) for depth in range(8)]
+            assert ratings == sorted(ratings) and ratings[-1] > ratings[0], name
 
+    def test_two_places_equally_far_out_can_differ(self):
+        assert self._rating("Mite nest", 4) != self._rating("Pirate den", 4)
 
-def test_threat_level_high():
-    assert _threat_level({"radiation": 2}, depth=2) == "HIGH"
-    assert _threat_level({"vacuum": 1, "radiation": 2}, depth=2) == "HIGH"
+    def test_nothing_near_home_is_extreme_and_something_far_out_is(self):
+        everyone = [c.name for t in LOCATION_TYPES for c in COMMUNITIES[t]]
+        assert "EXTREME" not in {self._rating(name, 0) for name in everyone}
+        assert "EXTREME" in {self._rating(name, 8) for name in everyone}
 
-
-def test_threat_score_sums_severity_and_depth():
-    assert _threat_score(None, 0) == 0
-    assert _threat_score({"vacuum": 1}, 0) == 1
-    assert _threat_score({"vacuum": 1, "radiation": 2}, 1) == 4
+    def test_it_agrees_with_what_is_really_there(self):
+        """Places rated higher hold more to fight, on average."""
+        order = ["LOW", "MODERATE", "HIGH", "EXTREME"]
+        held: dict[str, list[int]] = {rating: [] for rating in order}
+        for loc_type in LOCATION_TYPES:
+            for community in COMMUNITIES[loc_type]:
+                for depth in (0, 2, 6):
+                    region = region_at(depth)
+                    for seed in range(4):
+                        game_map, _, _ = generate_dungeon(
+                            seed=seed,
+                            loc_type=loc_type,
+                            depth=depth,
+                            community=community.name,
+                            max_enemies=region.per_room,
+                            max_total_enemies=region.per_place,
+                        )
+                        hostile = [e for e in game_map.entities if e.ai and temperament_of(e).attacks_on_sight]
+                        danger = sum(e.fighter.max_hp * e.fighter.power for e in hostile)
+                        held[self._rating(community.name, depth)].append(danger)
+        averages = [sum(held[rating]) / len(held[rating]) for rating in order]
+        assert averages == sorted(averages)
+        assert averages[1] > 2 * averages[0] and averages[3] > 1.3 * averages[2]
 
 
 def test_briefing_esc_pops():
@@ -193,7 +227,7 @@ class TestVisited:
         engine, location = self._briefed()
         for system in engine.galaxy.systems.values():
             for other in system.locations:
-                other.has_nav_unit = other is location
+                other.has_nav_unit = other.nav_signal = other is location
         engine.current_state.ev_key(engine, FakeEvent(tcod.event.KeySym.ESCAPE))
         offer_service(engine, build_enemy(enemy_by_name("Hermit"), 1, 1, random.Random(0)))
         assert location.name in engine.message_log.messages[-1][0]

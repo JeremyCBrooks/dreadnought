@@ -26,7 +26,27 @@ uv pip install -e ".[dev]"
 
 **Title** → **Strategic** (star system - pick locations, navigate between systems) → **Briefing** (choose suit) → **Tactical** (dungeon: explore, fight, loot) → reach exit `>` → back to **Strategic**.
 
-Collect 6 navigation units from derelicts across the galaxy to reveal the Dreadnought's location. Board the Dreadnought, extract its reactor core, and return it to your home system to win.
+Collect 6 navigation units from derelicts across the galaxy to reveal the Dreadnought's location. Board the Dreadnought, extract its reactor core, and return it to your home system to win. Your ship picks up the signal of any navigation unit in the system it is in: the place is marked in the location list, and the system with a `!` on the galaxy map.
+
+### What to expect out there
+
+You set out with a Bent Pipe, a Med-kit and an O2 Canister. You will die, but the game should always have told you why, and usually beforehand.
+
+| Region | Jumps from home | What changes |
+|---|---|---|
+| The Home Reaches | 0-1 | Small groups, and pirates seldom board your ship |
+| The Contested Belt | 2-3 | Two sides fighting over the same place, Pirate Captains, Wardens and Breachers; better weapons, the Armoured Suit, Nanite Injectors (+2 maximum HP for good) |
+| The Deep | 4+ | The same, in greater numbers |
+
+- **Threat rating** - the briefing rates a place by who lives there and how far out it is
+- **Taking aim** - a creature with a gun spends a turn aiming before every shot. Get out of its sight, close in, or fire first
+- **Feuds** - where two sides are fighting, each goes for whichever foe is nearer, you or the other side
+- **Pressure lights** - a red light on a door means vacuum behind it. The game asks before you do anything that would kill you outright
+- **Rest** - every jump heals 2 HP
+- **Fuel** - reactor cores and Fuel Cells
+- **The death screen** names what killed you
+
+The whole curve is in `data/regions.py`.
 
 ![In your shoip.](docs/image.png)
 ![Exploring an abandoned starbase.](docs/image-1.png)
@@ -94,7 +114,7 @@ Collect 6 navigation units from derelicts across the galaxy to reveal the Dreadn
 - **Turn-based combat** - melee bump attacks and ranged weapons with ammo and line-of-sight
 - **Enemy AI** - 4-state machine (sleeping → wandering → hunting → fleeing) with configurable vision, aggro, pathfinding, door interaction, variable move speed, and item usage
 - **Environmental hazards** - vacuum, electric, radiation, explosive, gas, structural, explosive decompression, low gravity
-- **Suit system** - EVA Suit (vacuum/cold) and Hazard Suit (radiation/heat) with resistance pools
+- **Suit system** - EVA Suit (vacuum/cold) and Hazard Suit (radiation/heat) with resistance pools, and an Armoured Suit to be found
 - **Equipment** - 2-slot loadout (weapon + scanner/tool), durability, 3-tier scanners
 - **Ship systems** - fuel, hull integrity, cargo hold, nav unit tracker
 - **Procedural galaxy** - on-demand star system generation, multiple locations per system, deterministic seeding
@@ -114,6 +134,7 @@ data/
   items.py                       Item and scanner definitions (dataclasses)
   interactables.py               Interactable object definitions
   hazards.py                     Hazard type definitions
+  regions.py                     How danger grows with distance from home
   hull_templates.py              Hull layout templates
   names.py                       Name generation tables
   star_types.py                  Star type definitions and weighted selection
@@ -132,6 +153,9 @@ game/
   environment.py                 Hazard propagation, decompression
   hazards.py                     Hazard effects, DoT, equipment damage
   consumables.py                 Consumable use (heal, repair, O2)
+  creatures.py                   Communities, temperaments, feuds and threat ratings
+  caution.py                     Which actions need a warning first
+  epitaph.py                     How the player dies, and what the death screen says
   loadout.py                     2-slot equipment system
   suit.py                        Suit stats and resistance pools
   gore.py                        Death gore placement
@@ -163,5 +187,5 @@ ui/
   game_over_state.py             Death / victory screen
   confirm_quit_state.py          Quit confirmation dialog
   viewport_renderer.py           Starfield, nebula, star disc & flare rendering
-tests/                           pytest suite (1550+ tests)
+tests/                           pytest suite (3300+ tests)
 ```

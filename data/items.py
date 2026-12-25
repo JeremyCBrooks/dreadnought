@@ -117,6 +117,8 @@ ITEMS: list[ItemDef] = [
         min_depth=2,
         weight=7,
     ),
+    # value: how much it adds to maximum HP, for good.
+    ItemDef(char="!", color=(200, 160, 255), name="Nanite Injector", type="max_hp", value=2, min_depth=2, weight=5),
     # Worn, not carried: brought home, it can be picked at a briefing (see game.suit).
     ItemDef(char="&", color=(200, 200, 160), name="Armoured Suit", type="suit", value=1, min_depth=2, weight=4),
 ]
@@ -220,6 +222,7 @@ TRADE_VALUES: dict[str, int] = {
     "Plasma Cutter": 4,
     "Pulse Rifle": 5,
     "Armoured Suit": 6,
+    "Nanite Injector": 6,
     "Basic Scanner": 2,
     "Advanced Scanner": 4,
     "Military Scanner": 6,

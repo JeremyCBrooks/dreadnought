@@ -44,6 +44,16 @@ def _use_heal(engine: Engine, player: Entity, item: Entity) -> bool:
     return True
 
 
+def _use_injector(engine: Engine, player: Entity, item: Entity) -> bool:
+    gain = item.item["value"]
+    player.fighter.max_hp += gain
+    player.fighter.hp += gain
+    engine.message_log.add_message(
+        f"The nanites settle in. Your maximum HP is now {player.fighter.max_hp}, for good.", HP_GREEN
+    )
+    return True
+
+
 def _use_repair(engine: Engine, player: Entity, item: Entity) -> bool:
     repaired = None
     if player.loadout:
@@ -127,6 +137,7 @@ type Spend = Callable[[Entity, Entity], None]
 # Add a consumable type here, nowhere else.
 _EFFECTS: dict[str, tuple[Effect, Spend]] = {
     "heal": (_use_heal, _consume),
+    "max_hp": (_use_injector, _consume),
     "repair": (_use_repair, _consume),
     "o2": (_use_o2, _consume),
     "hull_repair": (_use_hull_patch, _spend_charge),

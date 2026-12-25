@@ -46,6 +46,7 @@ def _make_galaxy():
         systems={"Home": home, "B": b, "C": c},
         current_system="Home",
         home_system="Home",
+        is_explored=lambda name: True,
     )
 
 

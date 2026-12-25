@@ -36,7 +36,8 @@ _DEEP = (
 REGIONS: tuple[Region, ...] = (
     Region(0, *_HOME, per_room=1, per_place=5, boarding_chance=0.2, boarders=(1, 2)),
     Region(1, *_HOME, per_room=1, per_place=6, boarding_chance=0.25, boarders=(1, 3)),
-    Region(2, *_BELT, per_room=2, per_place=8, boarding_chance=0.35, boarders=(2, 4)),
+    Region(2, *_BELT, per_room=2, per_place=7, boarding_chance=0.3, boarders=(2, 3)),
+    Region(3, *_BELT, per_room=2, per_place=8, boarding_chance=0.35, boarders=(2, 4)),
     Region(4, *_DEEP, per_room=2, per_place=10, boarding_chance=0.4, boarders=(2, 5)),
     Region(6, *_DEEP, per_room=3, per_place=12, boarding_chance=0.5, boarders=(3, 5)),
 )

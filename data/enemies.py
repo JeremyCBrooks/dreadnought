@@ -721,7 +721,7 @@ ENEMIES: list[EnemyDef] = [
         can_open_doors=True,
         flee_threshold=0.2,
         memory_turns=20,
-        min_depth=1,
+        min_depth=2,
         spawn_weight=1,
         loot_table=(("Shotgun", 1.0), ("Med-kit", 0.5)),
         max_inventory=3,
@@ -942,6 +942,9 @@ class Community:
     report: str  # what a mission briefing says about the place
     members: tuple[str, ...]
     weight: int = 10
+    min_depth: int = 0  # jumps from home at which places start to be like this
+    # Two groups of members at each other's throats: they fight one another as readily as the player.
+    sides: tuple[tuple[str, ...], tuple[str, ...]] | None = None
 
     @property
     def peaceful(self) -> bool:
@@ -954,6 +957,16 @@ class Community:
 
 
 _PIRATE_CREWS = ("Pirate", "Xeno Pirate", "Vek Pirate")
+_PIRATE_BAND = (*_PIRATE_CREWS, "Mech Pirate", "Pirate Captain")
+_WRECK_MACHINES = ("Bot", "Security Drone", "Sentry Turret")
+_STATION_SECURITY = ("Security Drone", "Sentry Turret", "Warden")
+_BURROWERS = ("Hull Mite", "Acid Spitter", "Brood Mother")
+
+
+def _fought_over(name: str, report: str, ours: tuple[str, ...], theirs: tuple[str, ...], weight: int) -> Community:
+    """A place two sides want, found from the Contested Belt outward."""
+    return Community(name, report, (*ours, *theirs), weight=weight, min_depth=2, sides=(ours, theirs))
+
 
 COMMUNITIES: dict[str, tuple[Community, ...]] = {
     "derelict": (
@@ -991,6 +1004,13 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
             ),
             weight=35,
         ),
+        _fought_over(
+            "Contested salvage",
+            "Weapons fire on the thermals. Pirates want this hulk, and its machines are fighting them for it.",
+            _PIRATE_BAND,
+            _WRECK_MACHINES,
+            weight=45,
+        ),
     ),
     "starbase": (
         Community(
@@ -1017,6 +1037,13 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
             ("Vent Lurker", "Rat", "Scrap Mimic", "Arc Wraith"),
             weight=20,
         ),
+        _fought_over(
+            "Under siege",
+            "Pirates have the station under siege from the inside. Its security is still fighting back.",
+            _PIRATE_BAND,
+            _STATION_SECURITY,
+            weight=45,
+        ),
     ),
     "colony": (
         Community(
@@ -1036,6 +1063,13 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
             "Cave fauna have moved into the settlement.",
             ("Acid Spitter", "Feral Hound", "Rat", "Spore Drifter", "Acid Slime"),
             weight=30,
+        ),
+        _fought_over(
+            "Pirate raid",
+            "A distress call, on a loop: a pirate raid. The settlers are holding out, and would welcome help.",
+            _PIRATE_CREWS,
+            ("Colonist",),
+            weight=40,
         ),
     ),
     "asteroid": (
@@ -1057,8 +1091,18 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
             ("Hull Mite", "Acid Spitter", "Lithovore", "Glowmoth"),
             weight=40,
         ),
+        _fought_over(
+            "Broken nest",
+            "Pirates dug their hideout into a nest. By the sound of it, the fight for the tunnels isn't over.",
+            _PIRATE_BAND,
+            _BURROWERS,
+            weight=40,
+        ),
     ),
-    BOARDING: (Community("Boarding crew", "", (*_PIRATE_CREWS, "Breacher")),),
+    BOARDING: (
+        Community("Boarding crew", "", (*_PIRATE_CREWS, "Breacher")),
+        Community("Veteran crew", "", (*_PIRATE_BAND, "Breacher"), weight=15, min_depth=2),
+    ),
     WRECK_LOC_TYPE: (
         Community(
             "Mite colony",
@@ -1103,13 +1147,16 @@ def pick_community(
     key: str | random.Random,
     *,
     allow_peaceful: bool = True,
+    depth: int = 0,
 ) -> Community | None:
-    """The community living at a place of *loc_type*, or None if nothing lives there.
+    """The community living at a place of *loc_type*, *depth* jumps from home, or None if nothing lives there.
 
     *key* is either a place's stable name, so a place is always the same kind
     of place, or a random stream to draw from.
     """
-    communities = [c for c in COMMUNITIES.get(loc_type, ()) if allow_peaceful or not c.peaceful]
+    communities = [
+        c for c in COMMUNITIES.get(loc_type, ()) if c.min_depth <= depth and (allow_peaceful or not c.peaceful)
+    ]
     if not communities:
         return None
     rng = key if isinstance(key, random.Random) else random.Random(f"community:{loc_type}:{key}")
@@ -1118,7 +1165,8 @@ def pick_community(
 
 def creatures_for(loc_type: str, depth: int) -> list[EnemyDef]:
     """Every creature any community of *loc_type* holds at *depth*."""
-    names = {name for community in COMMUNITIES.get(loc_type, ()) for name in community.members}
+    communities = [c for c in COMMUNITIES.get(loc_type, ()) if c.min_depth <= depth]
+    names = {name for community in communities for name in community.members}
     return [c for c in ENEMIES if c.name in names and depth >= c.min_depth]
 
 

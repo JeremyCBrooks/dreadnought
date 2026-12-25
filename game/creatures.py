@@ -44,7 +44,82 @@ def community_of(location) -> Community | None:
         from data.enemies import community_named
 
         return community_named(record.community) if record.community else None
-    return pick_community(location.loc_type, location.name)
+    return pick_community(location.loc_type, location.name, depth=getattr(location, "depth", 0))
+
+
+def expected_danger(community: Community | None, depth: int) -> float:
+    """Roughly how much there is to fight where *community* lives, *depth* jumps out: its foes' HP times power.
+
+    How many creatures the region allows, times what the average one amounts
+    to. Harmless ones count for nothing, but take up room. Swarms come in
+    greater numbers than loners.
+    """
+    from data.regions import region_at
+
+    residents = community.creatures(depth) if community else []
+    if not residents:
+        return 0.0
+    foes = [c for c in residents if TEMPERAMENTS[c.temperament].attacks_on_sight]
+    worth = sum(c.spawn_weight * c.hp * c.power * (sum(c.group) / 2) ** 0.5 for c in foes)
+    return region_at(depth).per_place * worth / sum(c.spawn_weight for c in residents)
+
+
+# Danger at which each rating begins, worst first.
+_THREAT_LEVELS: tuple[tuple[float, str], ...] = ((90, "EXTREME"), (50, "HIGH"), (20, "MODERATE"), (0, "LOW"))
+
+
+def threat_level(community: Community | None, depth: int) -> str:
+    """The threat rating a briefing gives a place: how much of a fight to expect there."""
+    danger = expected_danger(community, depth)
+    return next(rating for least, rating in _THREAT_LEVELS if danger >= least)
+
+
+# ---- Feuds ----
+
+
+def take_sides(game_map: GameMap, community: Community) -> None:
+    """Set the two sides of *community* against each other, if it has any."""
+    if community.sides is None:
+        return
+    ours, theirs = community.sides
+    for creature in game_map.entities:
+        if creature.ai is None:
+            continue
+        species = creature.ai_config["species"]
+        if species in ours:
+            creature.ai_config["rivals"] = list(theirs)
+        elif species in theirs:
+            creature.ai_config["rivals"] = list(ours)
+
+
+def _inherit_feud(young: Entity, parent: Entity) -> None:
+    if parent.ai_config.get("rivals"):
+        young.ai_config["rivals"] = list(parent.ai_config["rivals"])
+
+
+def nearest_rival(engine: Engine, creature: Entity) -> Entity | None:
+    """The closest living rival *creature* can see, if it has any."""
+    rivals = creature.ai_config.get("rivals")
+    if not rivals:
+        return None
+    from game.helpers import chebyshev
+
+    sight = creature.ai_config.get("vision_radius", 8)
+    seen = None
+    nearest = None
+    for other in engine.game_map.entities:
+        if other.ai is None or other.fighter is None or other.fighter.hp <= 0 or is_disguised(other):
+            continue
+        if other.ai_config.get("species") not in rivals:
+            continue
+        distance = chebyshev(creature.x, creature.y, other.x, other.y)
+        if distance > sight or (nearest is not None and distance >= nearest[0]):
+            continue
+        if seen is None:
+            seen = engine.game_map.fov_from(creature.x, creature.y, sight)
+        if seen[other.x, other.y]:
+            nearest = (distance, other)
+    return nearest[1] if nearest else None
 
 
 # ---- Temperament ----
@@ -155,7 +230,7 @@ def _nav_hint(engine: Engine, hermit: Entity) -> int:
         (system, loc)
         for system in (galaxy.systems.values() if galaxy else ())
         for loc in system.locations
-        if loc.has_nav_unit and not loc.visited
+        if loc.nav_signal
     ]
     if not leads or here is None:
         engine.message_log.add_message(f'The {hermit.name} shrugs. "Nothing left out there worth the trip."', NEUTRAL)
@@ -256,6 +331,7 @@ def tend_brood(engine: Engine, mother: Entity) -> None:
     from game.factories import build_enemy
 
     young = build_enemy(enemy_by_name(brood["species"]), *spot, engine.rng(f"brood:{mother.x},{mother.y}"))
+    _inherit_feud(young, mother)
     engine.game_map.entities.append(young)
     engine.game_map.invalidate_entity_index()
     start_hunting(engine, young)
@@ -286,6 +362,7 @@ def split(engine: Engine, creature: Entity) -> None:
         return
     offspring = build_enemy(defn, *spot, engine.rng(f"split:{creature.x},{creature.y}"))
     offspring.inventory = []
+    _inherit_feud(offspring, creature)
     shed = creature.fighter.hp // 2
     creature.fighter.hp -= shed
     creature.fighter.max_hp = creature.fighter.hp

@@ -68,8 +68,8 @@ class GalaxyMapState(State):
     # ------------------------------------------------------------------
 
     def on_render(self, console: Any, engine: Engine) -> None:
-        from data.colors import DIALOG_BG, NEUTRAL
-        from game.salvage import nav_unit_hint
+        from data.colors import DIALOG_BG, INTERACT_SAFE, NEUTRAL
+        from game.salvage import nav_signals, nav_unit_hint
 
         cw = engine.CONSOLE_WIDTH
         ch = engine.CONSOLE_HEIGHT
@@ -125,6 +125,8 @@ class GalaxyMapState(State):
                 char, fg = "H", (100, 255, 100)
             elif getattr(galaxy, "dreadnought_system", None) and name == galaxy.dreadnought_system:
                 char, fg = "D", (255, 80, 80)
+            elif galaxy.is_explored(name) and nav_signals(engine, sys):
+                char, fg = "!", INTERACT_SAFE
             else:
                 char, fg = "*", (150, 150, 200)
             console.print(x=sx, y=sy, string=char, fg=fg)

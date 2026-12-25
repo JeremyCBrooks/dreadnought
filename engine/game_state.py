@@ -100,6 +100,8 @@ class Engine:
         self.galaxy: Galaxy | None = None
         # Monotonic counter for deterministic RNG: bumped per game-time tick.
         self.turn_counter: int = 0
+        # True for every turn but the first of an action that takes several: the player can't react yet.
+        self.player_committed: bool = False
         self.on_quit: Callable[[], None] | None = None
 
     def rng(self, salt: str) -> random.Random:

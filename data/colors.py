@@ -40,6 +40,7 @@ HP_RED: Color = (255, 0, 0)
 THREAT_LOW: Color = (100, 255, 100)
 THREAT_MODERATE: Color = (255, 255, 100)
 THREAT_HIGH: Color = (255, 100, 100)
+THREAT_EXTREME: Color = (255, 60, 220)
 
 # Message log: combat
 PLAYER_ATTACK: Color = (255, 255, 255)

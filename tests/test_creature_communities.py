@@ -61,8 +61,8 @@ def test_peaceful_means_nothing_attacks_on_sight():
 
 
 @pytest.mark.parametrize("loc_type", ["starbase", "colony"])
-def test_settled_places_are_often_peaceful(loc_type):
-    communities = COMMUNITIES[loc_type]
+def test_settled_places_near_home_are_often_peaceful(loc_type):
+    communities = [c for c in COMMUNITIES[loc_type] if c.min_depth == 0]
     peaceful = sum(c.weight for c in communities if c.peaceful)
     assert peaceful / sum(c.weight for c in communities) >= 0.25
 
@@ -156,19 +156,6 @@ class TestMissions:
         BriefingState(location=location, depth=0).on_render(console, engine)
         report = pick_community("starbase", "Steadfast Platform").report
         assert report.split()[0] in " ".join(printed)
-
-
-class TestThreatLevel:
-    def test_depth_alone_does_not_make_a_peaceful_place_dangerous(self):
-        from ui.briefing_state import _threat_level
-
-        assert _threat_level(None, depth=4, hostiles=False) == "LOW"
-        assert _threat_level(None, depth=4) == "HIGH"
-
-    def test_hazards_still_count_where_nobody_is_hostile(self):
-        from ui.briefing_state import _threat_level
-
-        assert _threat_level({"vacuum": 1, "radiation": 2}, depth=4, hostiles=False) == "MODERATE"
 
 
 class TestCaps:

@@ -367,3 +367,41 @@ class TestBoardingCrews:
         for roll, expected in ((chance - 0.01, True), (chance, False)):
             rng = SimpleNamespace(random=lambda roll=roll: roll)
             assert should_attempt_interdiction(system, ship, galaxy, rng) is expected
+
+
+class TestGrowingStronger:
+    @staticmethod
+    def _inject(engine) -> bool:
+        from game.consumables import use_consumable
+
+        item = build_item_entity(item_by_name("Nanite Injector"))
+        engine.player.inventory.append(item)
+        used = use_consumable(engine, engine.player, item)
+        assert used is (item not in engine.player.inventory)
+        return used
+
+    def test_an_injector_raises_health_for_the_rest_of_the_run(self):
+        engine, _ = new_game(1)
+        engine.push_state(TacticalState(location=Location("X", "colony"), depth=0))
+        fighter = engine.player.fighter
+        fighter.hp, before = 4, fighter.max_hp
+        gain = item_by_name("Nanite Injector").value
+        assert self._inject(engine)
+        assert (fighter.hp, fighter.max_hp) == (4 + gain, before + gain)
+        assert str(before + gain) in engine.message_log.messages[-1][0]
+        engine.pop_state()
+        assert engine.saved_player["max_hp"] == before + gain
+
+    def test_it_helps_even_in_perfect_health(self):
+        engine, _ = new_game(1)
+        engine.push_state(TacticalState(location=Location("X", "colony"), depth=0))
+        assert self._inject(engine)
+        assert engine.player.fighter.hp == engine.player.fighter.max_hp
+
+    def test_it_is_a_rare_find_far_from_home(self):
+        injector = item_by_name("Nanite Injector")
+        assert injector.min_depth >= 2
+        assert injector.weight < min(d.weight for d in ITEMS if d.min_depth == 0)
+
+    def test_the_worst_of_the_pirates_keep_away_from_home(self):
+        assert all(enemy_by_name(name).min_depth >= 2 for name in ("Pirate Captain", "Breacher", "Warden"))

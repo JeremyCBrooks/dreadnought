@@ -107,7 +107,9 @@ def leave_wreck(engine: Engine, interdiction: Interdiction) -> Location | None:
 
     galaxy = engine.galaxy
     system = galaxy.systems[galaxy.current_system]
-    location = Location(_wreck_name(galaxy, record.ship_seed), WRECK_LOC_TYPE, system_name=system.name)
+    location = Location(
+        _wreck_name(galaxy, record.ship_seed), WRECK_LOC_TYPE, system_name=system.name, depth=system.depth
+    )
     location.visited = True
     location.wreck = record
     system.locations.append(location)

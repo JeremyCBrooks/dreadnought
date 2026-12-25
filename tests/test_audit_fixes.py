@@ -428,6 +428,7 @@ def _run_enemy(engine: Engine, enemy: Entity, turns: int) -> None:
     for _ in range(turns):
         engine.game_map.clear_fov_cache()
         enemy.ai.perform(enemy, engine)
+        engine.turn_counter += 1
 
 
 def test_enemy_blocked_shot_does_not_log_player_warnings():
@@ -475,7 +476,7 @@ def test_ranged_enemy_sealed_behind_glass_counts_as_stuck():
 def test_ranged_enemy_with_a_clear_shot_still_fires():
     engine, player, enemy = _glass_arena(gap_at=3)
 
-    _run_enemy(engine, enemy, 1)
+    _run_enemy(engine, enemy, 2)  # one turn to aim, one to fire
 
     assert enemy.inventory[0].item["ammo"] == 19
     assert player.fighter.hp < 10

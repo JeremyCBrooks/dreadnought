@@ -320,6 +320,9 @@ def test_ai_ranged_attack():
     engine.game_map.visible[5, 5] = True
     old_hp = engine.player.fighter.hp
     enemy.ai.perform(enemy, engine)
+    assert engine.player.fighter.hp == old_hp  # taking aim
+    engine.turn_counter += 1
+    enemy.ai.perform(enemy, engine)
     # Enemy should have fired (not moved)
     assert enemy.x == 8 and enemy.y == 5  # didn't move
     assert engine.player.fighter.hp < old_hp  # player took damage

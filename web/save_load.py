@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 3
+SAVE_VERSION = 5
 
 
 class OutdatedSaveError(Exception):
@@ -289,6 +289,7 @@ def _galaxy_to_dict(galaxy) -> dict | None:
                     "visited": loc.visited,
                     "scanned": loc.scanned,
                     "has_nav_unit": loc.has_nav_unit,
+                    "nav_signal": loc.nav_signal,
                     "is_dreadnought": loc.is_dreadnought,
                     "tile_changes": [list(change) for change in loc.tile_changes],
                     "consumed_entities": list(loc.consumed_entities),
@@ -346,10 +347,12 @@ def _galaxy_from_dict(d: dict | None):
                 loc_type=loc_data["loc_type"],
                 environment=loc_data["environment"] or None,
                 system_name=loc_data["system_name"],
+                depth=sys_data["depth"],
             )
             loc.visited = loc_data["visited"]
             loc.scanned = loc_data["scanned"]
             loc.has_nav_unit = loc_data["has_nav_unit"]
+            loc.nav_signal = loc_data["nav_signal"]
             loc.is_dreadnought = loc_data["is_dreadnought"]
             loc.wreck = _wreck_from_dict(loc_data["wreck"])
             loc.tile_changes = [tuple(change) for change in loc_data["tile_changes"]]

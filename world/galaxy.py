@@ -39,7 +39,9 @@ _CONNECTION_WEIGHTS = [(1, 5), (2, 30), (3, 40), (4, 20), (5, 5)]
 
 
 class Location:
-    def __init__(self, name: str, loc_type: str, environment: dict | None = None, system_name: str = "") -> None:
+    def __init__(
+        self, name: str, loc_type: str, environment: dict | None = None, system_name: str = "", depth: int = 0
+    ) -> None:
         self.name = name
         self.loc_type = loc_type
         env = environment or {}
@@ -49,7 +51,9 @@ class Location:
         self.scanned = False
         self.visited = False
         self.system_name = system_name
-        self.has_nav_unit = False
+        self.depth = depth  # its system's: how far out it is decides what it is like
+        self.has_nav_unit = False  # generated with one; never changes
+        self.nav_signal = False  # there is one here now
         self.is_dreadnought = False
         # Set only on a pirate wreck: how to rebuild the ship as the player left it.
         self.wreck: WreckRecord | None = None
@@ -167,6 +171,8 @@ class Galaxy:
         # Generate unique name
         name = self._generate_system_name(rng)
 
+        depth = _jumps_from_home(gx, gy)
+
         # Generate locations
         locations: list[Location] = []
         for _ in range(rng.randint(2, 4)):
@@ -176,11 +182,9 @@ class Galaxy:
             env = {"vacuum": 1} if rng.random() < get_profile(lt).vacuum_chance else {}
             if lt in ("asteroid", "derelict") and rng.random() < 0.7:
                 env["low_gravity"] = 1
-            locations.append(Location(loc_name, lt, environment=env or None, system_name=name))
+            locations.append(Location(loc_name, lt, environment=env or None, system_name=name, depth=depth))
 
-        system = StarSystem(
-            name, locations, depth=_jumps_from_home(gx, gy), star_type=pick_star_type(rng), gx=gx, gy=gy
-        )
+        system = StarSystem(name, locations, depth=depth, star_type=pick_star_type(rng), gx=gx, gy=gy)
         self.systems[name] = system
         self._occupied_positions[(gx, gy)] = name
 
@@ -194,7 +198,7 @@ class Galaxy:
         if not derelicts or owed is None:
             return
         chosen = rng.choice(derelicts)
-        chosen.has_nav_unit = True
+        chosen.has_nav_unit = chosen.nav_signal = True
         self._nav_unit_rings[owed] = chosen.name
 
     def _nav_unit_owed_at(self, ring: int) -> int | None:
@@ -391,6 +395,7 @@ class Galaxy:
             "derelict",
             environment={"vacuum": 1, "low_gravity": 1},
             system_name=name,
+            depth=_jumps_from_home(gx, gy),
         )
         loc.is_dreadnought = True
         system = StarSystem(
