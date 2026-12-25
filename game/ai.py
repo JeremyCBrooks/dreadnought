@@ -29,7 +29,7 @@ _DEFAULTS = {
 }
 
 ACTION_COST = 4  # energy needed per movement action
-_AIMING = "aimed_on"  # ai_config key: the turn a creature with a gun took aim
+_AIMING = "aimed_on"  # ai_config key: the turn a creature with a gun took aim, and whether at the player
 _STOLEN_LOOT_FLEE_BOOST = 0.2  # extra flee threshold when carrying stolen items
 
 
@@ -432,14 +432,15 @@ class CreatureAI:
         """
         from game.creatures import announce
 
-        has_aim = owner.ai_config.pop(_AIMING, None) == engine.turn_counter - 1
+        at_player = target is engine.player
+        has_aim = owner.ai_config.pop(_AIMING, None) == [engine.turn_counter - 1, at_player]
         if has_aim and not engine.player_committed:
             return True
-        owner.ai_config[_AIMING] = engine.turn_counter
+        owner.ai_config[_AIMING] = [engine.turn_counter, at_player]
         owner.ai_energy = 0
         if has_aim:
             return False
-        if target is engine.player:
+        if at_player:
             engine.message_log.add_message(f"The {owner.name} takes aim at you!", WARNING)
         else:
             announce(engine, owner.x, owner.y, f"The {owner.name} takes aim at the {target.name}.")
@@ -499,8 +500,10 @@ class CreatureAI:
         self._cached_cost = None  # clear per-turn cost cache
 
         handler = self._STATE_HANDLERS.get(owner.ai_state)
-        if owner.ai_state in ("wandering", "hunting") and self._fight_rival(owner, engine):
+        if owner.ai_state in ("sleeping", "wandering", "hunting") and self._fight_rival(owner, engine):
             owner.ai_wander_goal = None
+            if owner.ai_state == "sleeping":  # not with a rival in sight
+                owner.ai_state = "wandering"
         elif handler is not None:
             handler(self, owner, engine)
         if owner.fighter and owner.fighter.hp > 0 and owner in engine.game_map.entities:

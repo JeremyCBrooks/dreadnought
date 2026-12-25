@@ -209,3 +209,47 @@ class TestWhatThePlayerIsTold:
 
 def test_a_community_can_still_be_asked_for_by_name():
     assert community_named(_FOUGHT_OVER[0].name) is _FOUGHT_OVER[0]
+
+
+class TestCaughtAsleep:
+    def test_a_sleeper_wakes_for_a_rival(self):
+        engine = _field()
+        turret = _add(engine, "Sentry Turret", 4, 4, rivals=["Pirate"], state="sleeping")
+        pirate = _add(engine, "Pirate", 9, 4)
+        for _ in range(2):
+            turret.ai.perform(turret, engine)
+            engine.turn_counter += 1
+        assert turret.ai_state != "sleeping"
+        assert pirate.fighter.hp < pirate.fighter.max_hp
+
+    def test_but_sleeps_on_through_everything_else(self):
+        engine = _field()
+        engine.game_map.tiles[6, :] = tile_types.wall
+        turret = _add(engine, "Sentry Turret", 4, 4, rivals=["Pirate"], state="sleeping")
+        _add(engine, "Pirate", 8, 4)
+        _add(engine, "Rat", 3, 4)
+        for _ in range(5):
+            turret.ai.perform(turret, engine)
+            engine.turn_counter += 1
+        assert turret.ai_state == "sleeping"
+
+    def test_a_siege_is_not_a_massacre(self):
+        """Left to themselves, both sides lose some: the station really is still fighting back."""
+        lost = {True: 0, False: 0}
+        for seed in range(6):
+            game_map, _, _ = generate_dungeon(
+                120, 42, seed=seed, loc_type="starbase", depth=4, community="Under siege", max_enemies=3
+            )
+            engine = make_engine()
+            engine.game_map = game_map
+            engine.player.x = engine.player.y = 0  # nowhere anyone can see
+            fighters = [e for e in game_map.entities if e.ai]
+            for _ in range(80):
+                for creature in fighters:
+                    if creature in game_map.entities:
+                        creature.ai.perform(creature, engine)
+                engine.turn_counter += 1
+            for creature in fighters:
+                lost["Pirate" in creature.ai_config["species"]] += creature not in game_map.entities
+        assert lost[True] > 0 and lost[False] > 0
+        assert max(lost.values()) < 5 * min(lost.values())

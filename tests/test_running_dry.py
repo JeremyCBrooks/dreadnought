@@ -112,3 +112,36 @@ def test_the_places_that_kill_newcomers_say_so():
         for community in communities:
             if community.min_depth == 0 and community.report and community.name != "Dreadnought guardians":
                 assert (threat_level(community, 0) == "HIGH") is (community.name in pirates), community.name
+
+
+def _fuel_cell() -> Entity:
+    return Entity(name="Fuel Cell", item={"type": "fuel", "value": 2})
+
+
+class TestFuelInTheHold:
+    def test_it_does_not_slip_the_clamps_of_a_boarding_craft(self):
+        """The ship once flew off still attached, and the next boarding made a save that could not be loaded."""
+        from tests.conftest import dock_pirates
+        from ui.break_away_state import BreakAwayState
+
+        engine, strategic = new_game(1)
+        interdiction = dock_pirates(engine)
+        engine.ship.fuel = 0
+        engine.ship.cargo[:] = [_fuel_cell()]
+        strategic.focus = "navigation"
+        _steer(engine, strategic)
+        assert isinstance(engine.current_state, BreakAwayState)
+        assert engine.galaxy.current_system == engine.galaxy.home_system
+        engine.current_state.ev_key(engine, FakeEvent(_ENTER))
+        assert engine.galaxy.current_system != engine.galaxy.home_system
+        assert interdiction.resolved
+        assert engine.ship.game_map is not interdiction.composite_map
+
+    def test_it_is_burned_on_arrival_instead_of_a_false_alarm(self):
+        engine, strategic = new_game(1)
+        engine.ship.fuel = 0
+        engine.ship.cargo[:] = [_fuel_cell()]
+        dest = next(iter(strategic.galaxy.systems[strategic.galaxy.current_system].connections))
+        strategic._arrive(engine, dest, interdictable=False)
+        assert engine.ship.fuel == 2 and not engine.ship.cargo
+        assert not any("tank is empty" in text for text, _ in engine.message_log.messages)

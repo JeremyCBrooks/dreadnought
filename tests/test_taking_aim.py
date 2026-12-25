@@ -125,3 +125,23 @@ def test_a_step_that_takes_two_turns_is_never_aimed_at_and_shot_in_one():
     assert losses[0] == 0 and aimed[0] == 1
     assert all(loss == losses[1] > 0 for loss in losses[1:])  # one shot an action, each aimed in the last
     assert aimed == [1, 1, 1, 1]
+
+
+def test_aim_taken_at_a_rival_is_not_aim_at_the_player():
+    engine, turret = _facing("Sentry Turret", gun=False, distance=5)
+    turret.ai_config["rivals"] = ["Bot"]
+    bot = build_enemy(enemy_by_name("Bot"), 7, 1, random.Random(0))
+    bot.fighter.hp = bot.fighter.max_hp = 50
+    engine.game_map.entities.append(bot)
+    engine.game_map.invalidate_entity_index()
+    turret.ai.perform(turret, engine)
+    assert _said(engine, "takes aim at the Bot") == 1
+    engine.game_map.entities.remove(bot)
+    engine.game_map.invalidate_entity_index()
+    engine.turn_counter += 1
+    turret.ai.perform(turret, engine)
+    assert engine.player.fighter.hp == 100
+    assert _said(engine, "takes aim at you") == 1
+    engine.turn_counter += 1
+    turret.ai.perform(turret, engine)
+    assert engine.player.fighter.hp < 100

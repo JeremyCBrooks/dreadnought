@@ -289,6 +289,8 @@ class StrategicState(State):
                 if direction in conn_map:
                     dest_name = conn_map[direction]
                     cost = self.galaxy.travel_cost(dest_name)
+                    if engine.ship.fuel < cost:
+                        refuel_from_hold(engine)
                     # A hard-docked ship can only leave by tearing free, so ask
                     # first. Drifting, with an empty tank, asks its own question.
                     if engine.ship.fuel > 0 and engine.ship.fuel >= cost:
@@ -298,8 +300,6 @@ class StrategicState(State):
 
                             engine.push_state(BreakAwayState(self, dest_name))
                             return True
-                    if engine.ship.fuel < cost:
-                        refuel_from_hold(engine)
                     if not engine.ship.consume_fuel(cost):
                         if engine.ship.fuel == 0:
                             from ui.adrift_state import AdriftState
@@ -366,6 +366,8 @@ class StrategicState(State):
             engine.message_log.add_message(f"You pick up a navigation signal from {location.name}.", INTERACT_SAFE)
         if not here and (hint := nav_unit_hint(engine)):
             engine.message_log.add_message(hint, NEUTRAL)
+        if engine.ship is not None:
+            refuel_from_hold(engine)
         if engine.ship is not None and engine.ship.fuel == 0:
             engine.message_log.add_message(
                 "The tank is empty. Look for a reactor core or fuel cells here, or you can only drift.", WARNING
