@@ -120,3 +120,26 @@ class TestAtTheCounter:
         ]
         shop.sell(engine, 0)
         assert prices[0] == str(trader.ai_config["credit"])
+
+    @pytest.mark.parametrize(
+        "item_type, name", [("nav_unit", "Navigation Unit"), ("dreadnought_core", "Dreadnought Core")]
+    )
+    def test_what_the_mission_depends_on_is_not_for_sale(self, item_type, name):
+        from game.entity import Entity
+
+        vital = Entity(name=name, item={"type": item_type, "value": 1})
+        engine, trader, shop = self._shop(vital)
+        shop.sell(engine, 0)
+        assert engine.player.inventory == [vital]
+        assert trader.ai_config.get("credit", 0) == 0
+        last = engine.message_log.messages[-1][0]
+        assert name in last and "mission" in last
+
+    def test_everything_else_beside_it_still_sells(self):
+        from game.entity import Entity
+
+        vital = Entity(name="Navigation Unit", item={"type": "nav_unit", "value": 1})
+        engine, trader, shop = self._shop(vital, _item("Hull Patch"))
+        shop.sell(engine, 1)
+        assert engine.player.inventory == [vital]
+        assert trader.ai_config["credit"] == list_price("Hull Patch")

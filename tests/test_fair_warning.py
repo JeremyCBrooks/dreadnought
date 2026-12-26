@@ -8,12 +8,13 @@ import numpy as np
 import pytest
 import tcod.event
 
-from game.actions import BumpAction, ToggleDoorAction
+from game.actions import BumpAction, RangedAction, ToggleDoorAction
 from game.environment import CLING_DAMAGE, MAX_SLAM_DAMAGE, drags_out
 from game.factories import build_enemy
+from game.loadout import Loadout
 from game.suit import EVA_SUIT, HAZARD_SUIT
 from game.turn import advance_turn
-from tests.conftest import FakeEvent, make_engine, new_game, render_collecting
+from tests.conftest import FakeEvent, make_engine, make_weapon, new_game, render_collecting
 from ui.briefing_state import BriefingState
 from ui.caution_state import CautionState
 from world import tile_types
@@ -276,6 +277,95 @@ class TestNoAccidents:
         rat = build_enemy_at(engine, "Rat", 12)
         BumpAction(1, 0).perform(engine, rat)
         assert engine.screen_request is None
+
+
+class TestShooting:
+    """A shot is no easier to take back than a blow."""
+
+    def _armed(self, name: str):
+        engine = _corridor(breach=None)
+        engine.player.x = 2
+        gun = make_weapon()
+        engine.player.inventory.append(gun)
+        engine.player.loadout = Loadout(slot1=gun)
+        target = build_enemy_at(engine, name, 4)
+        engine.game_map.visible[:] = True
+        return engine, gun, target
+
+    @pytest.mark.parametrize("name", ["Trader", "Colonist", "Hermit", "Ship's Cat"])
+    def test_shooting_someone_who_means_no_harm_asks_first(self, name):
+        engine, gun, target = self._armed(name)
+        assert RangedAction(target).perform(engine, engine.player) == 0
+        assert engine.screen_request[0] == "caution"
+        assert target.fighter.hp == target.fighter.max_hp and "wronged" not in target.ai_config
+        assert gun.item["ammo"] == gun.item["max_ammo"]
+
+    def test_confirmed_it_goes_ahead(self):
+        engine, gun, target = self._armed("Colonist")
+        shot = RangedAction(target)
+        shot.confirmed = True
+        assert shot.perform(engine, engine.player) == 1
+        assert gun.item["ammo"] == gun.item["max_ammo"] - 1
+
+    def test_an_enemy_is_shot_without_question(self):
+        engine, _, target = self._armed("Feral Hound")
+        assert RangedAction(target).perform(engine, engine.player) == 1
+        assert engine.screen_request is None
+
+    def test_a_shot_that_cannot_be_taken_is_not_asked_about(self):
+        engine, gun, target = self._armed("Colonist")
+        gun.item["range"] = 1
+        assert RangedAction(target).perform(engine, engine.player) == 0
+        assert engine.screen_request is None
+
+    def _fired_at_the_cat(self):
+        from ui.tactical_state import TacticalState
+
+        engine, gun, cat = self._armed("Ship's Cat")
+        state = TacticalState.__new__(TacticalState)
+        TacticalState.__init__(state)
+        engine._state_stack.append(state)
+        state._enter_ranged(engine)
+        state._handle_ranged_input(engine, K.RETURN)
+        assert isinstance(engine.current_state, CautionState)
+        return engine, gun, cat, state
+
+    def test_the_key_that_fired_cannot_answer_it(self):
+        engine, _, cat, _ = self._fired_at_the_cat()
+        for _ in range(3):
+            engine.current_state.ev_key(engine, FakeEvent(K.RETURN))
+        assert isinstance(engine.current_state, CautionState)
+        assert cat.fighter.hp == cat.fighter.max_hp
+        text = " ".join(t for _, _, t, *_ in render_collecting_dialog(engine))
+        assert "[Y]" in text and "[N]" in text and "[ENTER]" not in text
+
+    @pytest.mark.parametrize("key", [K.N, K.ESCAPE])
+    def test_backing_out_costs_nothing(self, key):
+        engine, gun, cat, state = self._fired_at_the_cat()
+        turn = engine.turn_counter
+        engine.current_state.ev_key(engine, FakeEvent(key))
+        assert engine.current_state is state
+        assert engine.turn_counter == turn and cat.fighter.hp == cat.fighter.max_hp
+        assert gun.item["ammo"] == gun.item["max_ammo"]
+
+    def test_yes_fires_and_takes_the_turn(self):
+        engine, gun, _, state = self._fired_at_the_cat()
+        turn = engine.turn_counter
+        engine.current_state.ev_key(engine, FakeEvent(K.Y))
+        assert engine.current_state is state
+        assert engine.turn_counter == turn + 1
+        assert gun.item["ammo"] == gun.item["max_ammo"] - 1
+
+
+def render_collecting_dialog(engine):
+    """What the dialog itself prints, without the mission drawn under it."""
+    dialog = engine.current_state
+    engine._state_stack.remove(dialog)
+    below = list(engine._state_stack)
+    engine._state_stack[:] = [dialog]
+    printed = render_collecting(dialog, engine)
+    engine._state_stack[:] = [*below, dialog]
+    return printed
 
 
 class TestDialog:

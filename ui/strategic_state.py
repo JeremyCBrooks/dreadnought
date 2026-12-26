@@ -356,7 +356,9 @@ class StrategicState(State):
         if interdictable:
             from game.interdiction import docking_alert
 
-            docked = self.galaxy.arrive_at(dest_name, ship=engine.ship, rng=engine.rng(f"interdiction:{dest_name}"))
+            # Jumps take no tactical turns, so without the jump count every return here would roll the same.
+            rng = engine.rng(f"interdiction:{dest_name}:{getattr(self.galaxy, 'jumps', 0)}")
+            docked = self.galaxy.arrive_at(dest_name, ship=engine.ship, rng=rng)
             if docked is not None:
                 engine.message_log.add_message(docking_alert(docked), WARNING)
         else:

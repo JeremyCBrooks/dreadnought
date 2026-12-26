@@ -505,3 +505,39 @@ def test_creatures_can_breathe_where_the_players_changes_let_the_air_out():
         checked += len(in_vacuum)
         assert [c.name for c in in_vacuum if not is_immune(c, "vacuum")] == []
     assert checked
+
+
+class TestDriftingOff:
+    """Nobody comes back from open space, so losing the connection out there must not bring them back."""
+
+    def _adrift(self):
+        from tests.conftest import enter_mission
+
+        engine, _ = new_game(1)
+        enter_mission(engine)
+        engine.player.drifting = True
+        engine.player.drift_direction = (1, 0)
+        return engine
+
+    def test_it_is_saved_as_the_death_it_is(self):
+        loaded = _reload(self._adrift())
+        assert isinstance(loaded.current_state, GameOverState)
+        assert loaded.current_state.cause == "Lost to the void"
+        assert not loaded.current_state.victory
+
+    def test_with_a_screen_open_over_the_mission_too(self):
+        from ui.inventory_state import InventoryState
+
+        engine = self._adrift()
+        engine.push_state(InventoryState())
+        assert isinstance(_reload(engine).current_state, GameOverState)
+
+    def test_a_death_already_under_way_keeps_its_own_cause(self):
+        engine = self._adrift()
+        engine.current_state._death_cause = "Slammed into the hull"
+        assert _reload(engine).current_state.cause == "Slammed into the hull"
+
+    def test_with_both_feet_on_the_floor_they_are_back_at_the_helm(self):
+        engine = self._adrift()
+        engine.player.drifting = False
+        assert isinstance(_reload(engine).current_state, StrategicState)

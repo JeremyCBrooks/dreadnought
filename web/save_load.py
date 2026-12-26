@@ -513,9 +513,11 @@ def make_death_save_dict(cause: str = "Mission abandoned") -> dict:
 def _game_over_record(engine: Engine) -> dict | None:
     """Save record for a run that has already ended, or None while it is still live.
 
-    Covers the death/victory screen and the death fade leading up to it, so a
-    disconnect at either point cannot bring the player back.
+    Covers the death/victory screen, the death fade leading up to it, and a
+    player drifting off into space, which nobody survives: a disconnect at any
+    of these points cannot bring them back.
     """
+    from game.turn import LOST_TO_VOID
     from ui.game_over_state import GameOverState
     from ui.tactical_state import TacticalState
 
@@ -524,6 +526,8 @@ def _game_over_record(engine: Engine) -> dict | None:
             return {**make_death_save_dict(state.cause), "title": state.title, "victory": state.victory}
         if isinstance(state, TacticalState) and getattr(state, "_death_cause", None) is not None:
             return make_death_save_dict(state._death_cause)
+        if isinstance(state, TacticalState) and engine.player is not None and engine.player.drifting:
+            return make_death_save_dict(LOST_TO_VOID)
     return None
 
 

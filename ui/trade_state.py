@@ -8,6 +8,7 @@ from data.colors import DARK_GRAY, DIALOG_BG, GRAY, HEADER_TEXT, HEADER_TITLE, I
 from data.items import build_item_data, item_definition
 from engine.game_state import State
 from game.creatures import update_account
+from game.helpers import is_mission_item
 from game.trade import list_price, sale_value
 from ui.item_note import NOTE_HEIGHT, print_item_note
 
@@ -46,6 +47,9 @@ class TradeState(State):
         if not 0 <= index < len(player.inventory):
             return
         item = player.inventory[index]
+        if is_mission_item(item):
+            engine.message_log.add_message(f"You can't sell the {item.name}: your mission depends on it.", WARNING)
+            return
         if player.loadout and player.loadout.has_item(item):
             from game.loadout import recalc_melee_power
 

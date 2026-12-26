@@ -366,6 +366,25 @@ class TestTheCatOnTheProwl:
             engine.game_map.invalidate_entity_index()
         assert rat not in engine.game_map.entities
 
+    def test_it_goes_round_you_to_get_at_vermin(self):
+        engine, cat = self._aboard(cat_at=(4, 5))
+        rat = self._add(engine, "Rat", 9, 5)
+        self._prowl(engine, cat)
+        assert rat not in engine.game_map.entities
+        assert (engine.player.x, engine.player.y) == (5, 5)
+
+    def test_it_waits_by_you_when_you_fill_the_only_way_through(self):
+        from world import tile_types
+
+        engine, cat = self._aboard(cat_at=(4, 5))
+        engine.game_map.tiles[5, :] = tile_types.wall
+        engine.game_map.tiles[5, 5] = tile_types.floor
+        engine.game_map.clear_fov_cache()
+        rat = self._add(engine, "Rat", 9, 5)
+        self._prowl(engine, cat, turns=5)
+        assert rat in engine.game_map.entities
+        assert (cat.x, cat.y) == (4, 5)
+
     def test_it_strikes_once_a_turn(self):
         engine, cat = self._aboard()
         rat = self._add(engine, "Rat", 8, 5)
@@ -490,6 +509,17 @@ class TestAFrightenedCat:
             assert now >= distance, "it ran towards the danger"
             distance = now
         assert distance >= 7
+
+    def test_it_runs_round_you_when_you_are_in_its_way(self):
+        from game.helpers import chebyshev
+
+        engine, cat = self._aboard(cat_at=(8, 5))
+        engine.player.x = 7
+        engine.game_map.invalidate_entity_index()
+        pirate = self._add(engine, "Pirate", 11, 5)
+        self._prowl(engine, cat, turns=5)
+        assert chebyshev(cat.x, cat.y, pirate.x, pirate.y) >= 7
+        assert cat.x < engine.player.x
 
     @pytest.mark.parametrize("species", ["Colonist", "Glowmoth", "Trader", "Ship's Cat", "Rat"])
     def test_it_is_not_afraid_of_everyone(self, species):

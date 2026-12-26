@@ -127,3 +127,33 @@ def test_drift_does_not_create_interdiction_on_source_when_none_existed():
     state._drift(engine)
 
     assert galaxy.systems["Here"].interdiction is None
+
+
+def _boarding_rolls(monkeypatch, visits: int) -> list[float]:
+    """The roll made on each arrival of a trip back and forth between two systems, with no missions between."""
+    from tests.conftest import new_game
+
+    rolls: list[float] = []
+
+    def record(system, ship, galaxy, rng) -> bool:
+        rolls.append(rng.random())
+        return False
+
+    monkeypatch.setattr("game.interdiction.should_attempt_interdiction", record)
+    engine, strategic = new_game(1)
+    home = engine.galaxy.home_system
+    away = next(iter(engine.galaxy.systems[home].connections))
+    for visit in range(visits):
+        strategic._arrive(engine, home if visit % 2 else away)
+    assert engine.turn_counter == 0
+    return rolls
+
+
+def test_every_arrival_is_a_fresh_chance_of_being_boarded(monkeypatch):
+    rolls = _boarding_rolls(monkeypatch, visits=8)
+    assert len(set(rolls)) == len(rolls) == 8
+
+
+def test_the_same_trip_always_meets_the_same_pirates(monkeypatch):
+    """Reloading a save must not be a way to roll again."""
+    assert _boarding_rolls(monkeypatch, visits=4) == _boarding_rolls(monkeypatch, visits=4)

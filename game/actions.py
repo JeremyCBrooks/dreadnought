@@ -150,6 +150,7 @@ def _try_steal(engine: Engine, thief: Entity, target: Entity) -> None:
 class Action:
     # Set once the player has been asked whether they mean it (see game.caution).
     confirmed: bool = False
+    steers: bool = True  # taken with a movement key, rather than with ENTER
 
     def perform(self, engine: Engine, entity: Entity) -> int:
         """Execute the action. Return number of ticks consumed (0 = no-op)."""
@@ -240,14 +241,7 @@ class BumpAction(Action):
                 entity.x, entity.y = dest_x, dest_y
                 engine.game_map.invalidate_entity_index()
                 return 1
-            if _means_no_harm(engine, target) and held_back(
-                engine,
-                entity,
-                self,
-                f"ATTACK THE {target.name.upper()}?",
-                "It means you no harm.",
-                "It won't forget, and nor will its friends.",
-            ):
+            if _spares_the_harmless(engine, entity, self, target):
                 return 0
             return MeleeAction(target).perform(engine, entity)
 
@@ -344,6 +338,18 @@ def _means_no_harm(engine: Engine, target: Entity) -> bool:
     if target.ai is None or target.ai_state == "hunting" or target.ai_config.get("wronged"):
         return False
     return not temperament_of(target).attacks_on_sight
+
+
+def _spares_the_harmless(engine: Engine, entity: Entity, action: Action, target: Entity) -> bool:
+    """True if *action* would hurt a *target* that means no harm, and the player has yet to say they mean it."""
+    return _means_no_harm(engine, target) and held_back(
+        engine,
+        entity,
+        action,
+        f"ATTACK THE {target.name.upper()}?",
+        "It means you no harm.",
+        "It won't forget, and nor will its friends.",
+    )
 
 
 def _adjacent_interactable(engine: Engine, entity: Entity) -> Entity | None:
@@ -517,6 +523,8 @@ class ToggleDoorAction(Action):
 class RangedAction(Action):
     """Fire a ranged weapon at a target."""
 
+    steers = False
+
     def __init__(self, target: Entity) -> None:
         self.target = target
 
@@ -556,6 +564,8 @@ class RangedAction(Action):
         # Consume ammo (guard against negative); a creature's own weapon never runs dry
         if weapon.item.get("ammo", 0) <= 0:
             _warn_player(engine, entity, "Out of ammo!")
+            return 0
+        if _spares_the_harmless(engine, entity, self, self.target):
             return 0
         if not weapon.item.get("natural"):
             weapon.item["ammo"] = max(0, weapon.item["ammo"] - 1)

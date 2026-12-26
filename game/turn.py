@@ -23,6 +23,7 @@ _RED = (255, 0, 0)
 _GREY = (200, 200, 200)
 _VOID = (180, 100, 255)
 
+LOST_TO_VOID = "Lost to the void"
 _DECOMPRESSED = "Crushed by explosive decompression"
 
 
@@ -131,7 +132,7 @@ def _drift_player(engine: Engine) -> None:
     nx, ny = player.x + dx, player.y + dy
     if not engine.game_map.in_bounds(nx, ny):
         engine.message_log.add_message("You drift beyond reach... lost to the void.", _RED)
-        kill_player(engine, "Lost to the void")
+        kill_player(engine, LOST_TO_VOID)
         return
     # Only space tiles are passable while drifting
     if not _is_space(engine, nx, ny):

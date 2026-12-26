@@ -205,6 +205,12 @@ class CreatureAI:
         self._cached_cost = cost
         return cost.copy()
 
+    def _cost_around_player(self, owner: Entity, engine: Engine) -> np.ndarray:
+        """Where *owner* can go when it is not the player it is after: they are in the way like anyone else."""
+        cost = self._build_cost(owner, engine)
+        cost[engine.player.x, engine.player.y] = 0
+        return cost
+
     def _wander_cost(self, owner: Entity, engine: Engine) -> np.ndarray:
         """Where *owner* goes when it is in no hurry: anywhere but through a door that holds the air in.
 
@@ -474,17 +480,18 @@ class CreatureAI:
         if away[owner.x, owner.y] >= _UNREACHABLE:
             return False  # behind glass: it can look all it likes
         while owner.ai_energy >= ACTION_COST:
-            goal = self._refuge(owner, engine, away)
-            if goal is None or not self._move_along_path(owner, engine, self._compute_path(owner, engine, goal)):
+            cost = self._cost_around_player(owner, engine)
+            goal = self._refuge(owner, cost, away)
+            if goal is None or not self._move_along_path(owner, engine, self._compute_path(owner, engine, goal, cost)):
                 break  # cornered: it can only cower
             owner.ai_energy -= ACTION_COST
         return True
 
-    def _refuge(self, owner: Entity, engine: Engine, away: np.ndarray) -> tuple[int, int] | None:
-        """The tile furthest from danger (by *away*) that *owner* gets to before the danger could."""
+    def _refuge(self, owner: Entity, cost: np.ndarray, away: np.ndarray) -> tuple[int, int] | None:
+        """The tile furthest from danger (by *away*) that *owner* gets to, over *cost*, before the danger could."""
         import numpy as np
 
-        reach = self._steps_from(self._build_cost(owner, engine), [owner])
+        reach = self._steps_from(cost, [owner])
         safe = (reach < away) & (away < _UNREACHABLE) & (away > away[owner.x, owner.y])
         if not safe.any():
             return None
@@ -551,7 +558,7 @@ class CreatureAI:
         """Move up beside *foe*. Returns False, with no energy spent, if it could not get any nearer."""
         moved = False
         while owner.ai_energy >= ACTION_COST:
-            path = self._compute_path(owner, engine, (foe.x, foe.y))
+            path = self._compute_path(owner, engine, (foe.x, foe.y), self._cost_around_player(owner, engine))
             if len(path) < 2 or not self._move_along_path(owner, engine, path):
                 break
             owner.ai_energy -= ACTION_COST

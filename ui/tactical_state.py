@@ -744,9 +744,8 @@ class TacticalState(State):
             if target and target.fighter and target is not engine.player:
                 from game.actions import RangedAction
 
-                consumed = RangedAction(target).perform(engine, engine.player)
                 self._ranged_cursor = None
-                self._resolve_player_action(engine, consumed)
+                self.act(engine, RangedAction(target))
             else:
                 engine.message_log.add_message("No target at cursor.", GRAY)
             return True

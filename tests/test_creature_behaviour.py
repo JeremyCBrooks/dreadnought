@@ -88,7 +88,9 @@ class TestTerritorial:
             | {"weapon_class": "ranged", "range": 8, "ammo": 3, "max_ammo": 3}
         )
         player.inventory.append(blaster)
-        RangedAction(colonist).perform(engine, player)
+        shot = RangedAction(colonist)
+        shot.confirmed = True
+        shot.perform(engine, player)
         assert colonist.ai_state == "hunting"
 
 

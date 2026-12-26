@@ -12,15 +12,18 @@ if TYPE_CHECKING:
 
 
 class CautionState(ConfirmDialogState):
-    """ENTER goes ahead with the action, on the mission underneath; ESC thinks better of it."""
+    """Goes ahead with the action, on the mission underneath, or thinks better of it.
 
-    confirm_label = "[ENTER] Do it anyway"
-    cancel_label = "[ESC] Think better of it"
-    opened_by_steering = True
+    The key that asked for the action is never one that confirms it.
+    """
 
     def __init__(self, caution: Caution) -> None:
         self.caution = caution
         self.title = caution.title
+        self.opened_by_steering = caution.action.steers
+        yes, no = ("ENTER", "ESC") if self.opened_by_steering else ("Y", "N")
+        self.confirm_label = f"[{yes}] Do it anyway"
+        self.cancel_label = f"[{no}] Think better of it"
 
     def body(self, engine: Engine) -> list[DialogLine]:
         from data.colors import GRAY
