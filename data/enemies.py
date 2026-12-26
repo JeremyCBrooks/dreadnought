@@ -156,8 +156,9 @@ class EnemyDef:
     service: Service | None = None
     stock: tuple[str, ...] = ()  # what a trader sells (item names)
     stowaway: Stowaway | None = None
-    hunts: tuple[str, ...] = ()  # stowaways it catches when it is crew
-    adoptable: bool = False  # follows a player aboard their ship
+    hunts: tuple[str, ...] = ()  # vermin it kills when it is crew, in the hold between jumps or on sight aboard
+    timid: bool = False  # runs from anything awake that attacks on sight, unless it hunts it
+    crew_limit: int = 0  # how many of its kind will follow a player aboard their ship
 
     def to_ai_config(self) -> dict[str, object]:
         """The per-creature behaviour config, as plain JSON data (it is saved with the entity)."""
@@ -188,7 +189,8 @@ class EnemyDef:
             "stock": list(self.stock),
             "stowaway": {"chance": self.stowaway.chance, "mischief": self.stowaway.mischief} if self.stowaway else None,
             "hunts": list(self.hunts),
-            "adoptable": self.adoptable,
+            "timid": self.timid,
+            "crew_limit": self.crew_limit,
         }
         cfg.update({key: value for key, value in optional.items() if value})
         if self.service and self.service.uses is not None:
@@ -621,7 +623,8 @@ ENEMIES: list[EnemyDef] = [
         vision_radius=8,
         move_speed=5,
         hunts=("Rat", "Hull Mite"),
-        adoptable=True,
+        timid=True,
+        crew_limit=5,
         spawn_weight=2,
     ),
     # ---- Additions: the heavy, the harmless and the hard-shelled ----

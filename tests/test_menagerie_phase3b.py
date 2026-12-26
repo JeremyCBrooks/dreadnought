@@ -8,7 +8,7 @@ import pytest
 
 from data.enemies import COMMUNITIES, MISCHIEF, enemy_by_name
 from data.names import WRECK_LOC_TYPE
-from game.entity import Entity
+from game.entity import Entity, Fighter
 from game.factories import build_enemy, build_item_entity
 from game.shipboard import adopt_companions, life_between_jumps, settle_ship_life, take_on_stowaways, welcome_aboard
 from tests.conftest import enter_ship, new_game
@@ -67,7 +67,8 @@ class TestStowawayData:
     def test_the_cat_hunts_vermin(self):
         cat = enemy_by_name("Ship's Cat")
         assert {"Rat", "Hull Mite"} <= set(cat.hunts)
-        assert cat.adoptable
+        assert cat.crew_limit == 5
+        assert cat.timid
 
 
 class TestTakingOnStowaways:
@@ -127,6 +128,13 @@ class TestMischief:
         assert engine.ship.cargo == [medkit]
         assert "catches" in _messages(engine)
 
+    def test_each_cat_catches_one(self):
+        engine, _ = _game()
+        engine.ship.stowaways = ["Hull Mite", "Rat", "Hull Mite"]
+        engine.ship.crew = ["Ship's Cat"] * 2
+        assert life_between_jumps(engine, random.Random(0)) == 1  # only the one that got away chews
+        assert engine.ship.stowaways == ["Hull Mite"]
+
 
 class TestAdoption:
     def test_a_cat_at_your_heels_comes_aboard(self):
@@ -150,11 +158,22 @@ class TestAdoption:
         adopt_companions(engine, game_map)
         assert engine.ship.crew == []
 
-    def test_one_cat_is_enough(self):
+    def test_more_cats_can_join_the_first(self):
         engine, _ = _game()
         engine.ship.crew = ["Ship's Cat"]
-        adopt_companions(engine, _mission_map(engine, "Ship's Cat"))
-        assert engine.ship.crew == ["Ship's Cat"]
+        game_map = _mission_map(engine, "Ship's Cat", "Ship's Cat")
+        adopt_companions(engine, game_map)
+        assert engine.ship.crew == ["Ship's Cat"] * 3
+        assert not [e for e in game_map.entities if e.ai]
+
+    def test_there_is_only_room_for_so_many(self):
+        limit = enemy_by_name("Ship's Cat").crew_limit
+        engine, _ = _game()
+        engine.ship.crew = ["Ship's Cat"] * (limit - 1)
+        game_map = _mission_map(engine, "Ship's Cat", "Ship's Cat")
+        adopt_companions(engine, game_map)
+        assert engine.ship.crew == ["Ship's Cat"] * limit
+        assert len([e for e in game_map.entities if e.ai]) == 1
 
 
 def _reloaded(engine):
@@ -204,10 +223,11 @@ class TestCompanionsInAMissionSave:
         cat.fighter.hp = 0
         assert _reloaded(engine).ship.crew == []
 
-    def test_one_cat_is_enough(self):
+    def test_a_full_ship_takes_no_more(self):
+        full = ["Ship's Cat"] * enemy_by_name("Ship's Cat").crew_limit
         engine, _ = self._on_mission()
-        engine.ship.crew = ["Ship's Cat"]
-        assert _reloaded(engine).ship.crew == ["Ship's Cat"]
+        engine.ship.crew = list(full)
+        assert _reloaded(engine).ship.crew == full
 
 
 class TestLifeAboard:
@@ -271,6 +291,16 @@ class TestLifeAboard:
         engine.pop_state()
         assert engine.ship.crew == ["Ship's Cat"]
 
+    def test_a_full_crew_of_cats_comes_out_and_goes_back(self):
+        full = ["Ship's Cat"] * enemy_by_name("Ship's Cat").crew_limit
+        engine, _ = _game()
+        engine.ship.crew = list(full)
+        enter_ship(engine)
+        assert len([e for e in engine.game_map.entities if e.ai]) == len(full)
+        assert _reloaded(engine).ship.crew == full
+        engine.pop_state()
+        assert engine.ship.crew == full
+
     def test_settling_clears_the_ship_map(self):
         engine, _ = _game()
         engine.ship.stowaways = ["Rat"]
@@ -286,6 +316,241 @@ class TestLifeAboard:
         engine.ship.crew = ["Ship's Cat"]
         loaded = _ship_from_dict(_ship_to_dict(engine.ship))
         assert (loaded.stowaways, loaded.crew) == (["Hull Mite"], ["Ship's Cat"])
+
+
+class TestTheCatOnTheProwl:
+    """While the player walks about the ship, the cat goes for any vermin it sees."""
+
+    @staticmethod
+    def _aboard(*, cat_at=(6, 5), role: str | None = "crew"):
+        engine, _ = _game()
+        engine.game_map = _mission_map(engine)
+        engine.game_map.visible[:] = True
+        engine.player.fighter = Fighter(10, 10, 0, 1)
+        cat = build_enemy(enemy_by_name("Ship's Cat"), *cat_at, random.Random(0))
+        if role:
+            cat.ai_config["aboard"] = role
+        engine.game_map.entities.append(cat)
+        return engine, cat
+
+    @staticmethod
+    def _add(engine, species: str, x: int, y: int):
+        creature = build_enemy(enemy_by_name(species), x, y, random.Random(0))
+        engine.game_map.entities.append(creature)
+        engine.game_map.invalidate_entity_index()
+        return creature
+
+    @staticmethod
+    def _prowl(engine, cat, turns: int = 12) -> None:
+        for _ in range(turns):
+            cat.ai.perform(cat, engine)
+            engine.turn_counter += 1
+
+    @pytest.mark.parametrize("vermin", ["Rat", "Hull Mite"])
+    def test_it_runs_vermin_down_and_kills_them(self, vermin):
+        engine, cat = self._aboard()
+        prey = self._add(engine, vermin, 12, 5)
+        self._prowl(engine, cat)
+        assert prey not in engine.game_map.entities
+        assert f"The Ship's Cat hits the {vermin}" in _messages(engine)
+
+    def test_it_catches_vermin_on_the_run(self):
+        """It pounces as it arrives: striking only from a standing start, it would trail them for ever."""
+        engine, cat = self._aboard()
+        rat = self._add(engine, "Rat", 8, 5)
+        for _ in range(8):
+            self._prowl(engine, cat, turns=1)
+            if rat not in engine.game_map.entities:
+                break
+            rat.x += 1
+            engine.game_map.invalidate_entity_index()
+        assert rat not in engine.game_map.entities
+
+    def test_it_strikes_once_a_turn(self):
+        engine, cat = self._aboard()
+        rat = self._add(engine, "Rat", 8, 5)
+        rat.fighter.hp = rat.fighter.max_hp = 10
+        self._prowl(engine, cat, turns=1)
+        assert rat.fighter.hp == 9
+        self._prowl(engine, cat, turns=1)
+        assert rat.fighter.hp == 8
+
+    def test_it_clears_them_all_then_comes_back_to_you(self):
+        from game.helpers import chebyshev
+
+        engine, cat = self._aboard()
+        prey = [self._add(engine, "Rat", 11, 4), self._add(engine, "Hull Mite", 11, 8)]
+        self._prowl(engine, cat, turns=30)
+        assert not [p for p in prey if p in engine.game_map.entities]
+        assert chebyshev(cat.x, cat.y, engine.player.x, engine.player.y) <= 2
+
+    def test_it_leaves_everything_else_alone(self):
+        engine, cat = self._aboard()
+        others = [self._add(engine, "Pirate", 7, 5), self._add(engine, "Glowmoth", 7, 6)]
+        hp = [o.fighter.hp for o in others]
+        self._prowl(engine, cat)
+        assert [o.fighter.hp for o in others] == hp
+
+    def test_it_never_turns_on_you(self):
+        engine, cat = self._aboard()
+        cat.ai._attack(cat, engine)
+        self._prowl(engine, cat)
+        assert engine.player.fighter.hp == engine.player.fighter.max_hp
+        assert "hits you" not in _messages(engine)
+
+    def test_a_cat_that_is_not_your_crew_does_not_hunt(self):
+        engine, cat = self._aboard(role=None)
+        rat = self._add(engine, "Rat", 7, 5)
+        self._prowl(engine, cat)
+        assert rat in engine.game_map.entities
+
+    def test_it_does_not_know_about_vermin_it_cannot_see(self):
+        from world import tile_types
+
+        engine, cat = self._aboard()
+        engine.game_map.tiles[9, :] = tile_types.wall
+        rat = self._add(engine, "Rat", 11, 5)
+        self._prowl(engine, cat)
+        assert rat in engine.game_map.entities
+        assert (cat.x, cat.y) == (6, 5)
+
+    def test_vermin_it_can_see_but_not_reach_do_not_keep_it_from_you(self):
+        from game.helpers import chebyshev
+        from world import tile_types
+
+        engine, cat = self._aboard(cat_at=(11, 5))
+        engine.game_map.tiles[13, :] = tile_types.structure_window
+        rat = self._add(engine, "Rat", 15, 5)
+        assert engine.game_map.fov_from(cat.x, cat.y, 8)[rat.x, rat.y]
+        self._prowl(engine, cat)
+        assert rat in engine.game_map.entities
+        assert chebyshev(cat.x, cat.y, engine.player.x, engine.player.y) <= 2
+
+    def test_every_cat_aboard_hunts(self):
+        engine, cat = self._aboard()
+        other = self._add(engine, "Ship's Cat", 6, 6)
+        other.ai_config["aboard"] = "crew"
+        near, far = self._add(engine, "Rat", 8, 2), self._add(engine, "Rat", 8, 9)
+        for _ in range(3):
+            self._prowl(engine, cat, turns=1)
+            self._prowl(engine, other, turns=1)
+        assert near not in engine.game_map.entities and far not in engine.game_map.entities
+
+    def test_a_cat_you_hurt_is_too_busy_running(self):
+        from game.creatures import provoke
+
+        engine, cat = self._aboard()
+        cat.fighter.hp = 1
+        provoke(engine, cat)
+        rat = self._add(engine, "Rat", 7, 5)
+        self._prowl(engine, cat, turns=1)
+        assert rat in engine.game_map.entities
+
+    def test_what_it_kills_aboard_is_gone_for_good(self):
+        from game.turn import advance_turn
+
+        engine, _ = _game()
+        engine.ship.stowaways = ["Rat"]
+        engine.ship.crew = ["Ship's Cat"]
+        enter_ship(engine)
+        rat = next(e for e in engine.game_map.entities if e.ai and e.ai_config["species"] == "Rat")
+        cat = next(e for e in engine.game_map.entities if e.ai and e.ai_config["species"] == "Ship's Cat")
+        spot = next(
+            (cat.x + dx, cat.y + dy)
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+            if engine.game_map.is_walkable(cat.x + dx, cat.y + dy)
+            and not engine.game_map.get_blocking_entity(cat.x + dx, cat.y + dy)
+        )
+        rat.x, rat.y = spot
+        engine.game_map.invalidate_entity_index()
+        for _ in range(10):
+            advance_turn(engine)
+        engine.pop_state()
+        assert (engine.ship.stowaways, engine.ship.crew) == ([], ["Ship's Cat"])
+
+
+class TestAFrightenedCat:
+    """A cat knows what it cannot kill, and runs from it."""
+
+    _aboard = staticmethod(TestTheCatOnTheProwl._aboard)
+    _add = staticmethod(TestTheCatOnTheProwl._add)
+    _prowl = staticmethod(TestTheCatOnTheProwl._prowl)
+
+    @pytest.mark.parametrize("role", ["crew", None])
+    @pytest.mark.parametrize("threat", ["Pirate", "Feral Hound", "Bot"])
+    def test_it_runs_from_what_it_cannot_kill(self, threat, role):
+        from game.helpers import chebyshev
+
+        engine, cat = self._aboard(cat_at=(10, 5), role=role)
+        foe = self._add(engine, threat, 13, 5)
+        distance = 3
+        for _ in range(5):
+            self._prowl(engine, cat, turns=1)
+            now = chebyshev(cat.x, cat.y, foe.x, foe.y)
+            assert now >= distance, "it ran towards the danger"
+            distance = now
+        assert distance >= 7
+
+    @pytest.mark.parametrize("species", ["Colonist", "Glowmoth", "Trader", "Ship's Cat", "Rat"])
+    def test_it_is_not_afraid_of_everyone(self, species):
+        engine, cat = self._aboard(role=None)
+        self._add(engine, species, 8, 5)
+        self._prowl(engine, cat, turns=5)
+        assert (cat.x, cat.y) == (6, 5)
+
+    def test_it_lets_sleeping_pirates_lie(self):
+        engine, cat = self._aboard()
+        self._add(engine, "Pirate", 8, 5).ai_state = "sleeping"
+        self._prowl(engine, cat, turns=5)
+        assert (cat.x, cat.y) == (6, 5)
+
+    def test_someone_who_turns_on_you_scares_it_too(self):
+        from game.creatures import provoke
+
+        engine, cat = self._aboard()
+        colonist = self._add(engine, "Colonist", 8, 5)
+        provoke(engine, colonist)
+        self._prowl(engine, cat, turns=3)
+        assert cat.x < 6
+
+    def test_fear_comes_before_the_hunt(self):
+        engine, cat = self._aboard(cat_at=(10, 5))
+        rat = self._add(engine, "Rat", 11, 6)
+        self._add(engine, "Pirate", 13, 5)
+        self._prowl(engine, cat, turns=4)
+        assert rat in engine.game_map.entities
+
+    def test_it_comes_back_when_the_danger_is_dead(self):
+        from game.helpers import chebyshev
+
+        engine, cat = self._aboard()
+        pirate = self._add(engine, "Pirate", 4, 5)
+        self._prowl(engine, cat, turns=6)
+        assert chebyshev(cat.x, cat.y, engine.player.x, engine.player.y) > 2
+        engine.game_map.entities.remove(pirate)
+        engine.game_map.invalidate_entity_index()
+        self._prowl(engine, cat, turns=12)
+        assert chebyshev(cat.x, cat.y, engine.player.x, engine.player.y) <= 2
+
+    def test_cornered_it_cowers(self):
+        from world import tile_types
+
+        engine, cat = self._aboard(cat_at=(1, 1))
+        engine.game_map.tiles[1:-1, 2] = tile_types.wall  # a dead-end corridor
+        pirate = self._add(engine, "Pirate", 3, 1)
+        self._prowl(engine, cat, turns=4)
+        assert (cat.x, cat.y) == (1, 1)
+        assert pirate.fighter.hp == pirate.fighter.max_hp
+
+    def test_danger_behind_glass_does_not_bother_it(self):
+        from world import tile_types
+
+        engine, cat = self._aboard()
+        engine.game_map.tiles[9, :] = tile_types.structure_window
+        pirate = self._add(engine, "Pirate", 11, 5)
+        assert engine.game_map.fov_from(cat.x, cat.y, 8)[pirate.x, pirate.y]
+        self._prowl(engine, cat, turns=5)
+        assert (cat.x, cat.y) == (6, 5)
 
 
 class TestWiring:

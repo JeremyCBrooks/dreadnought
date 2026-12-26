@@ -7,7 +7,7 @@ definition and saved with it), so a creature is configured entirely in
 
 from __future__ import annotations
 
-from collections.abc import Callable
+from collections.abc import Callable, Collection
 from dataclasses import asdict
 from typing import TYPE_CHECKING
 
@@ -99,27 +99,57 @@ def _inherit_feud(young: Entity, parent: Entity) -> None:
 
 def nearest_rival(engine: Engine, creature: Entity) -> Entity | None:
     """The closest living rival *creature* can see, if it has any."""
-    rivals = creature.ai_config.get("rivals")
-    if not rivals:
+    return next(iter(_in_sight(engine, creature, _one_of(creature.ai_config.get("rivals", ())))), None)
+
+
+def nearest_prey(engine: Engine, creature: Entity) -> Entity | None:
+    """The closest of the vermin it hunts that *creature* can see, if it is crew aboard the player's ship."""
+    if creature.ai_config.get("aboard") != "crew":
         return None
+    return next(iter(_in_sight(engine, creature, _one_of(creature.ai_config.get("hunts", ())))), None)
+
+
+def threats_in_sight(engine: Engine, creature: Entity) -> list[Entity]:
+    """Whatever a timid *creature* can see and is afraid of: all that is awake and attacks on sight, bar its prey."""
+    if not creature.ai_config.get("timid"):
+        return []
+    is_prey = _one_of(creature.ai_config.get("hunts", ()))
+    return _in_sight(
+        engine,
+        creature,
+        lambda other: (
+            other.ai_state != "sleeping"
+            and temperament_of(other).attacks_on_sight
+            and not is_hidden(other)
+            and not is_prey(other)
+        ),
+    )
+
+
+def _one_of(species: Collection[str]) -> Callable[[Entity], bool]:
+    return lambda creature: creature.ai_config.get("species") in species
+
+
+def _in_sight(engine: Engine, creature: Entity, wanted: Callable[[Entity], bool]) -> list[Entity]:
+    """The living creatures *creature* can see that are *wanted*, nearest first."""
     from game.helpers import chebyshev
 
     sight = creature.ai_config.get("vision_radius", 8)
-    seen = None
-    nearest = None
-    for other in engine.game_map.entities:
-        if other.ai is None or other.fighter is None or other.fighter.hp <= 0 or is_disguised(other):
-            continue
-        if other.ai_config.get("species") not in rivals:
-            continue
-        distance = chebyshev(creature.x, creature.y, other.x, other.y)
-        if distance > sight or (nearest is not None and distance >= nearest[0]):
-            continue
-        if seen is None:
-            seen = engine.game_map.fov_from(creature.x, creature.y, sight)
-        if seen[other.x, other.y]:
-            nearest = (distance, other)
-    return nearest[1] if nearest else None
+    near = [
+        (distance, other)
+        for other in engine.game_map.entities
+        if other is not creature
+        and other.ai is not None
+        and other.fighter is not None
+        and other.fighter.hp > 0
+        and not is_disguised(other)
+        and wanted(other)
+        and (distance := chebyshev(creature.x, creature.y, other.x, other.y)) <= sight
+    ]
+    if not near:
+        return []
+    seen = engine.game_map.fov_from(creature.x, creature.y, sight)
+    return [other for _, other in sorted(near, key=lambda pair: pair[0]) if seen[other.x, other.y]]
 
 
 # ---- Temperament ----

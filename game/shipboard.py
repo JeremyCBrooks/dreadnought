@@ -8,6 +8,7 @@ left alone are settled, in time, by one of the wreck communities.
 
 from __future__ import annotations
 
+from collections import Counter
 from typing import TYPE_CHECKING, Any
 
 from data.colors import INTERACT_SAFE, NEUTRAL, WARNING
@@ -45,30 +46,30 @@ def take_on_stowaways(engine: Engine, game_map: GameMap, rng: Any) -> None:
 
 
 def companions_at_heel(engine: Engine, game_map: GameMap | None) -> list[Entity]:
-    """Friendly companions close enough to follow the player aboard: one of a kind, and none the ship already has."""
+    """Friendly companions close enough to follow the player aboard, as many of each kind as the ship has room for."""
     from game.creatures import temperament_of
     from game.helpers import chebyshev
 
     if engine.ship is None or engine.player is None or game_map is None:
         return []
     player = engine.player
-    taken = {*engine.ship.crew, *at_large(game_map, "crew")}
+    aboard = Counter([*engine.ship.crew, *at_large(game_map, "crew")])
     companions = []
     for creature in _living(game_map):
         cfg = creature.ai_config
-        if not cfg.get("adoptable") or cfg.get("wronged") or temperament_of(creature).on_sight != "follow":
+        if cfg.get("aboard") or cfg.get("wronged") or temperament_of(creature).on_sight != "follow":
             continue
         if chebyshev(creature.x, creature.y, player.x, player.y) > _FOLLOW_ABOARD:
             continue
-        if cfg["species"] in taken:
+        if aboard[cfg["species"]] >= cfg.get("crew_limit", 0):
             continue
-        taken.add(cfg["species"])
+        aboard[cfg["species"]] += 1
         companions.append(creature)
     return companions
 
 
 def adopt_companions(engine: Engine, game_map: GameMap) -> None:
-    """A friendly companion at the player's heels follows them aboard, unless one already has."""
+    """Friendly companions at the player's heels follow them aboard, while there is room for their kind."""
     for creature in companions_at_heel(engine, game_map):
         engine.ship.crew.append(creature.ai_config["species"])
         game_map.entities.remove(creature)

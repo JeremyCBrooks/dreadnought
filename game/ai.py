@@ -30,6 +30,7 @@ _DEFAULTS = {
 
 ACTION_COST = 4  # energy needed per movement action
 _AIMING = "aimed_on"  # ai_config key: the turn a creature with a gun took aim, and whether at the player
+_UNREACHABLE = 0x7FFF_FFFF  # what tcod gives as the distance to a tile there is no way to
 _STOLEN_LOOT_FLEE_BOOST = 0.2  # extra flee threshold when carrying stolen items
 
 
@@ -249,7 +250,7 @@ class CreatureAI:
             for y in range(y_lo, y_hi):
                 d = dist[x, y]
                 # Skip unreachable tiles (max int = unreachable in tcod)
-                if d >= 0x7FFF_FFFF:
+                if d >= _UNREACHABLE:
                     continue
                 if d > best_cost:
                     best_cost = d
@@ -393,13 +394,16 @@ class CreatureAI:
     # ---- attack ----
 
     def _attack(self, owner: Entity, engine: Engine, target: Entity | None = None) -> None:
-        """Strike, shoot or blow up at *target* (by default the player), whichever *owner* can do from here."""
+        """Strike, shoot or blow up at *target* (by default the player), whichever *owner* can do from here.
+
+        Temperament only holds it back from the player: a cat is no less friendly for killing rats.
+        """
         from game.creatures import temperament_of
         from game.helpers import chebyshev
 
-        if not temperament_of(owner).attacks:
-            return
         target = target or engine.player
+        if target is engine.player and not temperament_of(owner).attacks:
+            return
         if owner.ai_config.get("detonates") and chebyshev(owner.x, owner.y, target.x, target.y) <= 1:
             from game.creatures import detonate
 
@@ -457,7 +461,48 @@ class CreatureAI:
             return False
         return has_clear_shot(engine.game_map, owner.x, owner.y, target.x, target.y)
 
-    # ---- feuds ----
+    # ---- fear ----
+
+    def _run_from_threats(self, owner: Entity, engine: Engine) -> bool:
+        """Get a timid *owner* away from whatever frightens it. Returns True if that was its turn."""
+        from game.creatures import threats_in_sight
+
+        threats = threats_in_sight(engine, owner)
+        if not threats:
+            return False
+        away = self._steps_from(engine.game_map.tiles["walkable"].astype("int8"), threats)
+        if away[owner.x, owner.y] >= _UNREACHABLE:
+            return False  # behind glass: it can look all it likes
+        while owner.ai_energy >= ACTION_COST:
+            goal = self._refuge(owner, engine, away)
+            if goal is None or not self._move_along_path(owner, engine, self._compute_path(owner, engine, goal)):
+                break  # cornered: it can only cower
+            owner.ai_energy -= ACTION_COST
+        return True
+
+    def _refuge(self, owner: Entity, engine: Engine, away: np.ndarray) -> tuple[int, int] | None:
+        """The tile furthest from danger (by *away*) that *owner* gets to before the danger could."""
+        import numpy as np
+
+        reach = self._steps_from(self._build_cost(owner, engine), [owner])
+        safe = (reach < away) & (away < _UNREACHABLE) & (away > away[owner.x, owner.y])
+        if not safe.any():
+            return None
+        x, y = np.unravel_index(np.where(safe, away, -1).argmax(), away.shape)
+        return int(x), int(y)
+
+    @staticmethod
+    def _steps_from(cost: np.ndarray, sources: list[Entity]) -> np.ndarray:
+        """The travel cost over *cost* to every tile from the nearest of *sources*."""
+        import tcod.path
+
+        pf = tcod.path.Pathfinder(tcod.path.SimpleGraph(cost=cost, cardinal=2, diagonal=3))
+        for source in sources:
+            pf.add_root((source.x, source.y))
+        pf.resolve()
+        return pf.distance
+
+    # ---- feuds and vermin ----
 
     def _fight_rival(self, owner: Entity, engine: Engine) -> bool:
         """Go for a rival in sight, unless the player is the nearer foe. Returns True if that was its turn."""
@@ -483,11 +528,33 @@ class CreatureAI:
         if distance <= 1 or self._can_shoot(owner, engine, rival):
             self._attack(owner, engine, rival)
             return True
+        return self._close_in(owner, engine, rival)
+
+    def _hunt_prey(self, owner: Entity, engine: Engine) -> bool:
+        """Go for vermin in sight, if *owner* is crew that hunts them. Returns True if that was its turn.
+
+        It pounces as it arrives: vermin never stand still long enough to be caught otherwise.
+        """
+        from game.creatures import nearest_prey
+        from game.helpers import chebyshev
+
+        prey = nearest_prey(engine, owner)
+        if prey is None:
+            return False
+        moved = self._close_in(owner, engine, prey)
+        if chebyshev(owner.x, owner.y, prey.x, prey.y) > 1:
+            return moved
+        self._attack(owner, engine, prey)
+        return True
+
+    def _close_in(self, owner: Entity, engine: Engine, foe: Entity) -> bool:
+        """Move up beside *foe*. Returns False, with no energy spent, if it could not get any nearer."""
         moved = False
-        while self._can_spend_move(owner, engine):
-            path = self._compute_path(owner, engine, (rival.x, rival.y))
+        while owner.ai_energy >= ACTION_COST:
+            path = self._compute_path(owner, engine, (foe.x, foe.y))
             if len(path) < 2 or not self._move_along_path(owner, engine, path):
                 break
+            owner.ai_energy -= ACTION_COST
             moved = True
         return moved
 
@@ -500,9 +567,11 @@ class CreatureAI:
         self._cached_cost = None  # clear per-turn cost cache
 
         handler = self._STATE_HANDLERS.get(owner.ai_state)
-        if owner.ai_state in ("sleeping", "wandering", "hunting") and self._fight_rival(owner, engine):
+        if owner.ai_state in ("sleeping", "wandering", "hunting") and (
+            self._run_from_threats(owner, engine) or self._fight_rival(owner, engine) or self._hunt_prey(owner, engine)
+        ):
             owner.ai_wander_goal = None
-            if owner.ai_state == "sleeping":  # not with a rival in sight
+            if owner.ai_state == "sleeping":  # not with a foe or a fright in sight
                 owner.ai_state = "wandering"
         elif handler is not None:
             handler(self, owner, engine)
