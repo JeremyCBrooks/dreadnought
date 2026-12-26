@@ -292,6 +292,16 @@ def enter_mission(engine, loc_type: str = "colony"):
     return state
 
 
+def glass_in(game_map, x: int, y: int) -> None:
+    """Shut the tile at (x, y) in behind windows: in plain sight, and out of reach."""
+    from world import tile_types
+
+    floor = game_map.tiles[x, y].copy()
+    game_map.tiles[x - 1 : x + 2, y - 1 : y + 2] = tile_types.structure_window
+    game_map.tiles[x, y] = floor
+    game_map.clear_fov_cache()
+
+
 def enter_ship(engine):
     from ui.tactical_state import TacticalState
 

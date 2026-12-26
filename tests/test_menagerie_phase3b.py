@@ -318,6 +318,58 @@ class TestLifeAboard:
         assert (loaded.stowaways, loaded.crew) == (["Hull Mite"], ["Ship's Cat"])
 
 
+class TestAHoledShip:
+    """Crew live aboard a breached ship between jumps, so walking about in it must not kill them either."""
+
+    @staticmethod
+    def _board(*, crew=(), stowaways=()):
+        engine, _ = _game()
+        ship = engine.ship
+        ship.crew, ship.stowaways = list(crew), list(stowaways)
+        ship.damage_hull(1, rng=random.Random(0), near=ship.exit_pos)
+        enter_ship(engine)
+        assert engine.game_map.airless_tiles()[ship.exit_pos], "the breach should have vented the hatch"
+        return engine
+
+    @staticmethod
+    def _pass_time(engine, turns: int = 10) -> None:
+        from game.turn import advance_turn
+
+        for _ in range(turns):
+            advance_turn(engine)
+
+    def test_a_full_crew_survives_a_vented_hatch(self):
+        full = ["Ship's Cat"] * enemy_by_name("Ship's Cat").crew_limit
+        engine = self._board(crew=full)
+        self._pass_time(engine)
+        assert "succumbs" not in _messages(engine)
+        engine.pop_state()
+        assert engine.ship.crew == full
+
+    def test_crew_are_ready_for_a_breach_that_opens_later(self):
+        from game.creatures import is_immune
+
+        engine, _ = _game()
+        engine.ship.crew = ["Ship's Cat"]
+        enter_ship(engine)
+        cat = next(e for e in engine.game_map.entities if e.ai)
+        assert is_immune(cat, "vacuum")
+        assert not is_immune(cat, "gas")
+
+    def test_stowaways_get_no_such_help(self):
+        """Venting the hold is a fair way to be rid of rats."""
+        engine = self._board(stowaways=["Rat"])
+        rat = next(e for e in engine.game_map.entities if e.ai)
+        rat.x, rat.y = next(
+            (x, y)
+            for x, y in zip(*engine.game_map.airless_tiles().nonzero(), strict=True)
+            if engine.game_map.is_walkable(x, y) and not engine.game_map.get_blocking_entity(x, y)
+        )
+        engine.game_map.invalidate_entity_index()
+        self._pass_time(engine, turns=1)
+        assert rat not in engine.game_map.entities
+
+
 class TestTheCatOnTheProwl:
     """While the player walks about the ship, the cat goes for any vermin it sees."""
 
@@ -444,6 +496,18 @@ class TestTheCatOnTheProwl:
         self._prowl(engine, cat)
         assert rat in engine.game_map.entities
         assert chebyshev(cat.x, cat.y, engine.player.x, engine.player.y) <= 2
+
+    def test_vermin_behind_glass_do_not_distract_it_from_vermin_it_can_catch(self):
+        from tests.conftest import glass_in
+
+        engine, cat = self._aboard()
+        glass_in(engine.game_map, 8, 5)
+        behind_glass, in_the_open = self._add(engine, "Rat", 8, 5), self._add(engine, "Rat", 6, 10)
+        seen = engine.game_map.fov_from(cat.x, cat.y, 8)
+        assert seen[behind_glass.x, behind_glass.y] and seen[in_the_open.x, in_the_open.y]
+        self._prowl(engine, cat)
+        assert in_the_open not in engine.game_map.entities
+        assert behind_glass in engine.game_map.entities
 
     def test_every_cat_aboard_hunts(self):
         engine, cat = self._aboard()

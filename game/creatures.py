@@ -97,16 +97,16 @@ def _inherit_feud(young: Entity, parent: Entity) -> None:
         young.ai_config["rivals"] = list(parent.ai_config["rivals"])
 
 
-def nearest_rival(engine: Engine, creature: Entity) -> Entity | None:
-    """The closest living rival *creature* can see, if it has any."""
-    return next(iter(_in_sight(engine, creature, _one_of(creature.ai_config.get("rivals", ())))), None)
+def rivals_in_sight(engine: Engine, creature: Entity) -> list[Entity]:
+    """The living rivals *creature* can see, nearest first."""
+    return _in_sight(engine, creature, _one_of(creature.ai_config.get("rivals", ())))
 
 
-def nearest_prey(engine: Engine, creature: Entity) -> Entity | None:
-    """The closest of the vermin it hunts that *creature* can see, if it is crew aboard the player's ship."""
+def prey_in_sight(engine: Engine, creature: Entity) -> list[Entity]:
+    """The vermin it hunts that *creature* can see, nearest first, if it is crew aboard the player's ship."""
     if creature.ai_config.get("aboard") != "crew":
-        return None
-    return next(iter(_in_sight(engine, creature, _one_of(creature.ai_config.get("hunts", ())))), None)
+        return []
+    return _in_sight(engine, creature, _one_of(creature.ai_config.get("hunts", ())))
 
 
 def threats_in_sight(engine: Engine, creature: Entity) -> list[Entity]:
@@ -473,6 +473,13 @@ def is_immune(creature: Entity, hazard_type: str) -> bool:
     return hazard_type in (creature.ai_config or {}).get("hazard_immunities", ())
 
 
+def make_immune(creature: Entity, hazard_type: str) -> None:
+    """Let *creature* shrug off *hazard_type* from now on."""
+    if not is_immune(creature, hazard_type):
+        immunities = creature.ai_config.get("hazard_immunities", ())
+        creature.ai_config["hazard_immunities"] = [*immunities, hazard_type]
+
+
 def acclimatise(game_map: GameMap) -> None:
     """Equip every creature living where there is no air to do without it.
 
@@ -482,9 +489,8 @@ def acclimatise(game_map: GameMap) -> None:
     """
     airless = game_map.airless_tiles()
     for creature in game_map.entities:
-        if creature.ai is not None and airless[creature.x, creature.y] and not is_immune(creature, "vacuum"):
-            immunities = creature.ai_config.get("hazard_immunities", ())
-            creature.ai_config["hazard_immunities"] = [*immunities, "vacuum"]
+        if creature.ai is not None and airless[creature.x, creature.y]:
+            make_immune(creature, "vacuum")
 
 
 # ---- Chores ----

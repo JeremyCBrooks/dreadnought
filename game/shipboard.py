@@ -120,9 +120,10 @@ def welcome_aboard(engine: Engine, game_map: GameMap) -> None:
     """Put stowaways in the cargo hold and the crew at the player's side as they come aboard.
 
     Whoever is put on the map comes off the ship's lists until settle_ship_life
-    puts the survivors back, so one that dies aboard stays dead.
+    puts the survivors back, so one that dies aboard stays dead. The crew know
+    how to live in a holed ship, as they do between jumps; stowaways don't.
     """
-    from game.creatures import start_hunting
+    from game.creatures import make_immune, start_hunting
 
     ship = engine.ship
     if ship is None:
@@ -134,7 +135,9 @@ def welcome_aboard(engine: Engine, game_map: GameMap) -> None:
         for creature in out:
             start_hunting(engine, creature)
     anchor = (engine.player.x, engine.player.y) if engine.player else ship.exit_pos
-    _, ship.crew = _bring_out(ship.crew, "crew", game_map, anchor, rng)
+    crew, ship.crew = _bring_out(ship.crew, "crew", game_map, anchor, rng)
+    for creature in crew:
+        make_immune(creature, "vacuum")
     game_map.invalidate_entity_index()
 
 

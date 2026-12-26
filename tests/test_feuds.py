@@ -11,7 +11,7 @@ from data.names import LOCATION_TYPES
 from game.creatures import community_of, split, take_sides
 from game.factories import build_enemy
 from game.turn import advance_turn
-from tests.conftest import make_engine, new_game
+from tests.conftest import glass_in, make_engine, new_game
 from ui.tactical_state import TacticalState
 from world import tile_types
 from world.dungeon_gen import generate_dungeon
@@ -180,6 +180,43 @@ class TestFighting:
         for _ in range(2):  # one turn to aim, one to fire
             advance_turn(engine)
         assert pirate.fighter.hp < pirate.fighter.max_hp
+
+    def test_a_rival_behind_glass_does_not_shield_the_others(self):
+        engine = _field()
+        glass_in(engine.game_map, 6, 4)
+        pirate = _add(engine, "Pirate", 4, 4, rivals=["Bot"])
+        behind_glass, in_the_open = _add(engine, "Bot", 6, 4), _add(engine, "Bot", 9, 7)
+        seen = engine.game_map.fov_from(pirate.x, pirate.y, 8)
+        assert seen[6, 4] and seen[9, 7]
+        for _ in range(12):
+            pirate.ai.perform(pirate, engine)
+            engine.turn_counter += 1
+        assert in_the_open.fighter.hp < in_the_open.fighter.max_hp
+        assert behind_glass.fighter.hp == behind_glass.fighter.max_hp
+
+    def test_a_turret_shoots_past_a_rival_behind_glass(self):
+        engine = _field()
+        glass_in(engine.game_map, 6, 4)
+        turret = _add(engine, "Sentry Turret", 4, 4, rivals=["Pirate"])
+        behind_glass, in_the_open = _add(engine, "Pirate", 6, 4), _add(engine, "Pirate", 4, 7)
+        for _ in range(2):  # one turn to aim, one to fire
+            turret.ai.perform(turret, engine)
+            engine.turn_counter += 1
+        assert in_the_open.fighter.hp < in_the_open.fighter.max_hp
+        assert behind_glass.fighter.hp == behind_glass.fighter.max_hp
+
+    def test_a_player_nearer_than_the_rival_it_can_reach_comes_first(self):
+        engine = _field(player=(4, 7))
+        glass_in(engine.game_map, 6, 4)
+        pirate = _add(engine, "Pirate", 4, 4, rivals=["Bot"], state="hunting")
+        pirate.ai_target = (4, 7)
+        _add(engine, "Bot", 6, 4)
+        in_the_open = _add(engine, "Bot", 9, 7)
+        for _ in range(4):
+            pirate.ai.perform(pirate, engine)
+            engine.turn_counter += 1
+        assert engine.player.fighter.hp < 10
+        assert in_the_open.fighter.hp == in_the_open.fighter.max_hp
 
 
 class TestWhatThePlayerIsTold:

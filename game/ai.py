@@ -512,8 +512,11 @@ class CreatureAI:
     # ---- feuds and vermin ----
 
     def _fight_rival(self, owner: Entity, engine: Engine) -> bool:
-        """Go for a rival in sight, unless the player is the nearer foe. Returns True if that was its turn."""
-        from game.creatures import nearest_rival, temperament_of
+        """Go for the nearest rival in sight it can get at, unless the player is a nearer foe.
+
+        Returns True if that was its turn.
+        """
+        from game.creatures import rivals_in_sight, temperament_of
         from game.helpers import chebyshev
 
         temperament = temperament_of(owner)
@@ -521,38 +524,39 @@ class CreatureAI:
             return False
         if owner.fighter.hp <= owner.fighter.max_hp * self._cfg(owner, "flee_threshold"):
             return False  # in no state to pick a fight
-        rival = nearest_rival(engine, owner)
-        if rival is None:
-            return False
-        distance = chebyshev(owner.x, owner.y, rival.x, rival.y)
         player = engine.player
-        if (
-            temperament.attacks_on_sight
-            and chebyshev(owner.x, owner.y, player.x, player.y) <= distance
-            and self._can_see_player(owner, engine)
-        ):
-            return False
-        if distance <= 1 or self._can_shoot(owner, engine, rival):
-            self._attack(owner, engine, rival)
-            return True
-        return self._close_in(owner, engine, rival)
+        for rival in rivals_in_sight(engine, owner):
+            distance = chebyshev(owner.x, owner.y, rival.x, rival.y)
+            if (
+                temperament.attacks_on_sight
+                and chebyshev(owner.x, owner.y, player.x, player.y) <= distance
+                and self._can_see_player(owner, engine)
+            ):
+                return False
+            if distance <= 1 or self._can_shoot(owner, engine, rival):
+                self._attack(owner, engine, rival)
+                return True
+            if self._close_in(owner, engine, rival):
+                return True
+        return False
 
     def _hunt_prey(self, owner: Entity, engine: Engine) -> bool:
-        """Go for vermin in sight, if *owner* is crew that hunts them. Returns True if that was its turn.
+        """Go for the nearest vermin in sight it can get at, if *owner* is crew that hunts them.
 
+        Returns True if that was its turn.
         It pounces as it arrives: vermin never stand still long enough to be caught otherwise.
         """
-        from game.creatures import nearest_prey
+        from game.creatures import prey_in_sight
         from game.helpers import chebyshev
 
-        prey = nearest_prey(engine, owner)
-        if prey is None:
-            return False
-        moved = self._close_in(owner, engine, prey)
-        if chebyshev(owner.x, owner.y, prey.x, prey.y) > 1:
-            return moved
-        self._attack(owner, engine, prey)
-        return True
+        for prey in prey_in_sight(engine, owner):
+            moved = self._close_in(owner, engine, prey)
+            if chebyshev(owner.x, owner.y, prey.x, prey.y) <= 1:
+                self._attack(owner, engine, prey)
+                return True
+            if moved:
+                return True
+        return False
 
     def _close_in(self, owner: Entity, engine: Engine, foe: Entity) -> bool:
         """Move up beside *foe*. Returns False, with no energy spent, if it could not get any nearer."""
