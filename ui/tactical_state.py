@@ -175,6 +175,7 @@ class TacticalState(State):
                 loc_type=loc_type,
                 has_nav_unit=getattr(self.location, "has_nav_unit", False),
                 breached="vacuum" in engine.environment,
+                sealed=not getattr(self.location, "is_dreadnought", False),
                 depth=self.depth,
                 community=community_name,
             )
@@ -793,7 +794,7 @@ class TacticalState(State):
         from world import tile_types as tt
 
         door_ids = {
-            int(tt.door_closed["tile_id"]),
+            *tt.SHUT_DOOR_IDS,
             int(tt.door_open["tile_id"]),
             int(tt.airlock_ext_closed["tile_id"]),
             int(tt.airlock_ext_open["tile_id"]),

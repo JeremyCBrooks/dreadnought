@@ -36,7 +36,7 @@ def _can_spawn_at(
     """
     if not game_map.in_bounds(x, y) or not game_map.tiles["walkable"][x, y]:
         return False
-    if _near_exit(x, y, exit_pos) or game_map.get_blocking_entity(x, y):
+    if _near_exit(x, y, exit_pos) or game_map.get_blocking_entity(x, y) or game_map.is_sealed_off(x, y):
         return False
     return allow_non_blocking or not game_map.get_non_blocking_entity_at(x, y)
 

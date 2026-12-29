@@ -13,6 +13,7 @@ if TYPE_CHECKING:
     from collections.abc import Iterable
 
     from game.entity import Entity
+    from world.dungeon_gen.seals import Seal
 
 # How much of its colour, and of the light on it, a thing keeps once it is only remembered.
 _REMEMBERED_BRIGHTNESS = 0.5
@@ -33,6 +34,8 @@ class GameMap:
         self.fov_radius = 8
         self.has_space = False
         self.airlocks: list = []
+        # The room here that was found sealed, if any. It stays on record once it has been opened.
+        self.seal: Seal | None = None
         self.entities: list[Entity] = []
         self._entity_index: dict | None = None
         self._entity_index_len: int = 0
@@ -114,6 +117,12 @@ class GameMap:
                 return e
         return None
 
+    def is_sealed_off(self, x: int, y: int) -> bool:
+        """True for a tile inside a sealed room nobody has opened yet."""
+        if self.seal is None or (x, y) not in self.seal.inside:
+            return False
+        return int(self.tiles["tile_id"][self.seal.door]) == int(tile_types.door_sealed["tile_id"])
+
     @property
     def can_lose_air(self) -> bool:
         """True if there is, or could be, a way out for the air here: a hole in the hull or an airlock."""
@@ -142,7 +151,7 @@ class GameMap:
         vacuum = self.hazard_overlays.get("vacuum")
         if vacuum is None:
             return self._empty_bool_grid()
-        closed = self.tiles["tile_id"] == int(tile_types.door_closed["tile_id"])
+        closed = np.isin(self.tiles["tile_id"], tile_types.SHUT_DOOR_IDS)
         return closed & neighbour_any(vacuum) & neighbour_any(self.tiles["walkable"] & ~vacuum)
 
     def recalculate_hazards(self) -> None:
@@ -356,6 +365,9 @@ class GameMap:
 
         if self.airtight_doors()[x, y]:
             lines.append(("Its pressure light is red: vacuum on one side.", tile_types.PRESSURE_LIGHT))
+
+        if tid == int(tile_types.door_sealed["tile_id"]):
+            lines.append(("[e] to draw the bolt.", (200, 220, 150)))
 
         for entity in self._get_entities_at(x, y):
             if not self.visible[entity.x, entity.y] and visible_only:

@@ -246,6 +246,17 @@ street_lamp = new_tile(
     light=(ord("\xee"), (220, 200, 140), (30, 25, 15)),
 )
 
+# A door somebody bolted from this side (see world.dungeon_gen.seals). It opens into an ordinary one.
+door_sealed = new_tile(
+    walkable=False,
+    transparent=False,
+    dark=(ord("H"), (110, 70, 30), (20, 10, 0)),
+    light=(ord("H"), (230, 150, 60), (45, 25, 5)),
+)
+
+# Doors that stand shut: they hold the air, and nobody slips past their corners.
+SHUT_DOOR_IDS: tuple[int, ...] = (int(door_closed["tile_id"]), int(door_sealed["tile_id"]))
+
 # ---------------------------------------------------------------------------
 # Tile flavor text -- keyed by tile_id
 # ---------------------------------------------------------------------------
@@ -381,10 +392,18 @@ TILE_FLAVORS: dict[int, tuple[str, list[str]]] = {
     int(door_closed["tile_id"]): (
         "Closed Door",
         [
-            "A heavy door, sealed shut.",
+            "A heavy door, pulled shut.",
             "A closed bulkhead door.",
             "A reinforced door blocks the way.",
-            "A sealed hatch, firmly latched.",
+            "A plain hatch, on the latch.",
+        ],
+    ),
+    int(door_sealed["tile_id"]): (
+        "Sealed Door",
+        [
+            "Bolted from this side.",
+            "A heavy bolt has been thrown across it, on this side.",
+            "Someone bolted it from this side, and meant it.",
         ],
     ),
     int(door_open["tile_id"]): (

@@ -20,6 +20,7 @@ from world.dungeon_gen.hull import (
 )
 from world.dungeon_gen.nav_unit import place_nav_unit
 from world.dungeon_gen.rooms import RectRoom, _resolve_tile
+from world.dungeon_gen.seals import place_seal
 from world.dungeon_gen.ship_layout import _generate_ship
 from world.dungeon_gen.spawning import MAX_ENEMIES_PER_LEVEL, _spawn_enemies, _spawn_interactables, _spawn_items
 from world.dungeon_gen.village import _generate_village
@@ -57,6 +58,7 @@ def generate_dungeon(
     depth: int = 0,
     community: str | None = None,
     breached: bool | None = None,
+    sealed: bool = False,
 ) -> tuple[GameMap, list[RectRoom], tuple[int, int] | None]:
     """Returns (game_map, rooms, exit_pos).
 
@@ -64,6 +66,7 @@ def generate_dungeon(
     when not given). Creatures draw from their own random stream, so the same
     seed always builds the same place whatever lives in it. *breached* says
     whether the hull has holes in it; left out, the kind of place decides.
+    *sealed* asks for a sealed room, where the place has one that can be.
     """
     rng = random.Random(seed)
     creature_rng = _creature_rng(seed)
@@ -155,6 +158,10 @@ def generate_dungeon(
     # Cosmetic variation for ship and starbase maps
     if profile.has_hull:
         _apply_ship_cosmetics(game_map, rng, wall_tile, floor_tile)
+
+    # Before the navigation unit, which must stay within reach without opening it.
+    if sealed and profile.sealable_rooms and exit_pos is not None:
+        place_seal(game_map, rooms, exit_pos, profile.sealable_rooms, wall_tile, seed)
 
     if has_nav_unit and exit_pos is not None:
         place_nav_unit(game_map, rooms, exit_pos, seed)

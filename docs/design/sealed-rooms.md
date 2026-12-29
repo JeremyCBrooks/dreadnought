@@ -1,6 +1,7 @@
 # Sealed rooms: first version
 
-Status: step 1 of the build order (navigation units) is built. The rest is proposed.
+Status: steps 1 and 2 of the build order are built: navigation units, and the sealed door with its prize and
+nobody inside. The rest is proposed.
 
 Some derelicts have a side room bolted shut from the corridor side. No key is needed. The player has to
 work out why somebody shut it, then decide whether to open it, prepare first, or walk away.
@@ -32,8 +33,8 @@ on its own first, so its effect is not confused with that of sealed rooms.
 
 ## 2. The sealed room
 
-**Which room.** A crew or cargo room that a single door cuts off from the exit. 92-95% of derelicts have
-one. Never the bridge or engine room, and never a room without air opening onto a corridor that has it.
+**Which room.** A crew or cargo room that a single door cuts off from the exit. 89% of derelicts have
+one (62 of 70, at the size the game uses). Never the bridge or engine room, and never a room without air opening onto a corridor that has it.
 
 **Windows.** Any window that looks into the room from inside the ship is plated over. Otherwise only
 70-78% of derelicts would qualify.
@@ -44,6 +45,7 @@ three items are about 36% of the value.
 
 **The door.** A new tile, drawn as `H` so it does not rely on colour. It blocks sight, air and every
 creature. `e` offers three choices: listen, draw the bolt, or leave it, so nobody opens it by accident.
+(Until there is something to listen to, `e` draws the bolt, and asks first only where air would be lost.)
 Drawing the bolt opens the door in one turn. From then on it is an ordinary door.
 
 ### The four stories
@@ -193,7 +195,8 @@ not settled gets its occupant back.
 ## 7. Build order
 
 1. Move the nav unit. **Built** (`world/dungeon_gen/nav_unit.py`); still to be played.
-2. Sealed door and prize, with the Hoard story only. This proves placement, saving and revisits.
+2. Sealed door and prize, with the Hoard story only. **Built** (`world/dungeon_gen/seals.py`): placement,
+   saving and revisits work.
 3. Quarantine and Malfunction, with traces, look text, investigating and the scan.
 4. Captives, air and the prompt.
 5. Playtest.
@@ -208,6 +211,9 @@ the choice, and what it cost. About ten runs each from a few experienced players
   prize or the occupants first. If that does not move it, stop before building more locks.
 
 ## Open questions
+
+0. **Is the prize good enough near home?** At depth 0 it is mostly scanners and a Shotgun, since that is the best
+   there is. From depth 2 it is Pulse Rifles, Nanite Injectors and Armoured Suits.
 
 1. **How much harder may nav units make the game?** Start at 20 steps and lower it if early runs suffer.
 2. **Should an Advanced scan plus a clue give certainty?** This design says yes, because it costs a scanner

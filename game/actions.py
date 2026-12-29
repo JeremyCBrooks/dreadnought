@@ -477,9 +477,10 @@ class ToggleDoorAction(Action):
         if tile_id in (ext_closed_id, ext_open_id):
             engine.message_log.add_message("The exterior door is controlled by a switch.", WARNING)
             return 0
-        elif tile_id == closed_id:
+        elif tile_id in tile_types.SHUT_DOOR_IDS:
             from game.environment import CLING_DAMAGE, drags_out
 
+            sealed = tile_id != closed_id
             if drags_out(engine.game_map, (tx, ty), (entity.x, entity.y)) and held_back(
                 engine,
                 entity,
@@ -490,9 +491,25 @@ class ToggleDoorAction(Action):
                 f"Catching the edge costs {CLING_DAMAGE} HP. With no more than that left, you are gone.",
             ):
                 return 0
+            # Said whatever is in there, so that being asked gives nothing away.
+            if (
+                sealed
+                and self._vents(engine, (tx, ty), entity)
+                and held_back(
+                    engine,
+                    entity,
+                    self,
+                    "OPEN THE SEALED ROOM?",
+                    "There is no air on this side. The room will lose what it has.",
+                    "Anyone in there who needs to breathe will not last long.",
+                )
+            ):
+                return 0
             engine.game_map.tiles[tx, ty] = tile_types.door_open
             engine.game_map.invalidate_hazards()
-            engine.message_log.add_message("You open the door.", NEUTRAL)
+            engine.message_log.add_message(
+                "You draw the bolt, and the door swings open." if sealed else "You open the door.", NEUTRAL
+            )
             return 1
         elif tile_id == open_id:
             # Don't close if an entity is standing there
@@ -509,6 +526,14 @@ class ToggleDoorAction(Action):
         else:
             engine.message_log.add_message("No door there.", DARK_GRAY)
             return 0
+
+    @staticmethod
+    def _vents(engine: Engine, door: tuple[int, int], entity: Entity) -> bool:
+        """True if opening the shut *door* from where *entity* stands lets the air out on the far side."""
+        game_map = engine.game_map
+        game_map.recalculate_hazards()
+        vacuum = game_map.hazard_overlays.get("vacuum")
+        return vacuum is not None and bool(vacuum[entity.x, entity.y]) and bool(game_map.airtight_doors()[door])
 
 
 class RangedAction(Action):

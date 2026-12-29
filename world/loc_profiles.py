@@ -31,6 +31,7 @@ class LocationProfile:
     hull_breach_chance: float = 0.0  # chance of hull breaches on a hulled map
     rock_breaches: bool = False  # perimeter breaches cut through rock to space
     themed_dressing: bool = False  # rooms already carry themed furnishings
+    sealable_rooms: frozenset[str] = frozenset()  # labels of rooms that may be found sealed (one a place at most)
     stocked_rooms: int | None = None  # how many rooms may have items lying about (None: any of them)
 
     @property
@@ -48,6 +49,7 @@ PROFILES: dict[str, LocationProfile] = {
         has_hull=True,
         hull_breach_chance=1.0,
         themed_dressing=True,
+        sealable_rooms=frozenset({"crew_quarters", "cargo"}),
         corridor_style="straight",
         max_rooms=10,
         wall_interactable="Locker",

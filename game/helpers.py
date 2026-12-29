@@ -131,6 +131,13 @@ def is_door_closed(game_map: GameMap, x: int, y: int) -> bool:
     return int(game_map.tiles["tile_id"][x, y]) == int(tile_types.door_closed["tile_id"])
 
 
+def is_door_shut(game_map: GameMap, x: int, y: int) -> bool:
+    """Return True if the tile at (x, y) is a door standing shut, whether it can simply be opened or is sealed."""
+    from world import tile_types
+
+    return game_map.in_bounds(x, y) and int(game_map.tiles["tile_id"][x, y]) in tile_types.SHUT_DOOR_IDS
+
+
 def is_door_open(game_map: GameMap, x: int, y: int) -> bool:
     """Return True if the tile at (x, y) is an open door."""
     if not (0 <= x < game_map.width and 0 <= y < game_map.height):
@@ -316,4 +323,4 @@ def is_diagonal_blocked(game_map: GameMap, x: int, y: int, dx: int, dy: int) -> 
     """
     if dx == 0 or dy == 0:
         return False  # cardinal movement, not diagonal
-    return is_door_closed(game_map, x + dx, y) or is_door_closed(game_map, x, y + dy)
+    return is_door_shut(game_map, x + dx, y) or is_door_shut(game_map, x, y + dy)
