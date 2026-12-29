@@ -18,6 +18,7 @@ from world.dungeon_gen.hull import (
     _place_hull_breaches,
     hull_breach_candidates,
 )
+from world.dungeon_gen.nav_unit import place_nav_unit
 from world.dungeon_gen.rooms import RectRoom, _resolve_tile
 from world.dungeon_gen.ship_layout import _generate_ship
 from world.dungeon_gen.spawning import MAX_ENEMIES_PER_LEVEL, _spawn_enemies, _spawn_interactables, _spawn_items
@@ -78,7 +79,7 @@ def generate_dungeon(
     game_map.debug_visible_all = VISIBLE_ALL
     gen_fn = _GENERATORS.get(profile.generator)
     if gen_fn:
-        rooms = gen_fn(game_map, rng, profile, wall_tile, floor_tile, has_nav_unit=has_nav_unit, depth=depth)
+        rooms = gen_fn(game_map, rng, profile, wall_tile, floor_tile, depth=depth)
     else:
         rooms = _generate_fallback(
             game_map,
@@ -154,6 +155,9 @@ def generate_dungeon(
     # Cosmetic variation for ship and starbase maps
     if profile.has_hull:
         _apply_ship_cosmetics(game_map, rng, wall_tile, floor_tile)
+
+    if has_nav_unit and exit_pos is not None:
+        place_nav_unit(game_map, rooms, exit_pos, seed)
 
     if player_ship:
         # Strip any loot items placed by room dressing (loot_chance dressing paths)

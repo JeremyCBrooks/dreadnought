@@ -4,8 +4,6 @@ from __future__ import annotations
 
 import random
 
-import pytest
-
 from data.enemies import enemy_by_name
 from game.entity import Entity, Fighter
 from game.factories import build_enemy, build_item_entity
@@ -49,14 +47,6 @@ def _holds_nav_unit(game_map) -> bool:
         if loot.get("type") == "nav_unit" or (e.item and e.item.get("type") == "nav_unit"):
             return True
     return False
-
-
-@pytest.mark.parametrize("seed", [4, 7, 8, 51, 57, 86, 113, 124])
-def test_cramped_bridges_still_hold_the_nav_unit(seed):
-    from world.dungeon_gen import generate_dungeon
-
-    game_map, _, _ = generate_dungeon(width=120, height=42, seed=seed, loc_type="derelict", has_nav_unit=True)
-    assert _holds_nav_unit(game_map)
 
 
 def test_every_nav_unit_derelict_holds_one():

@@ -28,7 +28,7 @@ This runs the `dev` profile, with debug cheats on. Set `DREADNOUGHT_ENV=prod` to
 
 **Title** → **Strategic** (star system - pick locations, navigate between systems) → **Briefing** (choose suit) → **Tactical** (dungeon: explore, fight, loot) → reach exit `>` → back to **Strategic**.
 
-Collect 3 navigation units from derelicts across the galaxy to reveal the Dreadnought's location. Board the Dreadnought, extract its reactor core, and return it to your home system to win. Your ship always knows the direction and distance of the nearest one. Once you are in its system the place is marked in the location list, and the system with a `!` on the galaxy map.
+Collect 3 navigation units, each somewhere deep inside a derelict, to reveal the Dreadnought's location. Board the Dreadnought, extract its reactor core, and return it to your home system to win. Your ship always knows the direction and distance of the nearest one. Once you are in its system the place is marked in the location list, and the system with a `!` on the galaxy map.
 
 ### What to expect out there
 

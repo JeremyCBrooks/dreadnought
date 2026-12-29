@@ -200,12 +200,12 @@
     "entities": "d3b3d15caef4e0d5"
   },
   "derelict-nav_unit": {
-    "structure": "815c7d666d71ecfa",
-    "tiles": "0f7e04f36c671911",
+    "structure": "5e1cbf605b8b7b7b",
+    "tiles": "e74eef675abf01cf",
     "rooms": "db3cc3d5417c8d60",
-    "map": "fc666784b59a25f5",
-    "lights": "329378f4208800be",
-    "entities": "48f28e30d50e865c"
+    "map": "16b11e320cd69fbf",
+    "lights": "c42866a4de637dce",
+    "entities": "b811a7a538fe9fb7"
   },
   "derelict-enemy_cap_2": {
     "structure": "c6ab45f6ee35ccd4",
@@ -213,7 +213,7 @@
     "rooms": "a9cb5db14b0613c3",
     "map": "950d2ed75f85f14b",
     "lights": "0cd441a16e364bf7",
-    "entities": "aaf8f3fc2d838794"
+    "entities": "b2ed1c691baf9b69"
   },
   "starbase-no_enemies": {
     "structure": "dbf6b3cdada4fa47",
@@ -245,7 +245,7 @@
     "rooms": "878fe6f842f9ff6e",
     "map": "f5fd1250c5fb0ae8",
     "lights": "fd52ddb69b3382c8",
-    "entities": "72652996c003d043"
+    "entities": "a4f3c0219b1f917a"
   },
   "asteroid-small_map": {
     "structure": "6dedeaf6a4b45eef",

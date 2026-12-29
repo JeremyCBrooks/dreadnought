@@ -264,7 +264,6 @@ def _generate_ship(
     profile: LocationProfile,
     wall_tile: np.ndarray,
     floor_tile: np.ndarray,
-    has_nav_unit: bool = False,
     depth: int = 0,
 ) -> list[RectRoom]:
     """Hull-profile-based ship layout for derelicts.
@@ -352,9 +351,7 @@ def _generate_ship(
     # Step 9: Room-specific dressing for all rooms
     exit_pos = rooms[0].center if rooms else None
     for room in rooms:
-        _dress_ship_room(
-            room, game_map, rng, exit_pos=exit_pos, has_nav_unit=(has_nav_unit and room.label == "bridge"), depth=depth
-        )
+        _dress_ship_room(room, game_map, rng, exit_pos=exit_pos, depth=depth)
 
     # Step 10: Corridor lights along spine and branches
     _place_ship_corridor_lights(

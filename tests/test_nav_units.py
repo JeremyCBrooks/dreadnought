@@ -1,10 +1,13 @@
-"""Tests for navigation unit collection and installation."""
+"""Tests for navigation unit placement, collection and installation."""
+
+from collections import deque
 
 import pytest
 
 from game.entity import Entity
 from game.ship import Ship
 from tests.conftest import make_engine
+from world.dungeon_gen.nav_unit import NAV_UNIT_MIN_STEPS
 from world.galaxy import Galaxy, Location
 
 # ---- Galaxy assignment tests ----
@@ -211,68 +214,116 @@ class TestNavUnitInstallOnExit:
         assert any(i.item.get("type") == "nav_unit" for i in saved_inv)
 
 
-# ---- Dungeon generation: nav unit in bridge ----
+# ---- Dungeon generation: a nav unit deep in the ship ----
+
+GAME_MAP = {"width": 120, "height": 42}  # what a 160x50 console leaves for the map
+
+
+def _derelict(seed: int, **options):
+    from world.dungeon_gen import generate_dungeon
+
+    return generate_dungeon(**{**GAME_MAP, "seed": seed, "loc_type": "derelict", "has_nav_unit": True, **options})
+
+
+def _nav_holders(game_map) -> list[Entity]:
+    """Every furnishing on *game_map* with a navigation unit in it."""
+    return [
+        e for e in game_map.entities if e.interactable and (e.interactable.get("loot") or {}).get("type") == "nav_unit"
+    ]
+
+
+def _steps_from(game_map, start: tuple[int, int]) -> dict[tuple[int, int], int]:
+    """How many steps a player needs from *start* to every tile they can walk to, opening doors on the way."""
+    from game.helpers import is_diagonal_blocked, is_door_closed
+
+    def enterable(x: int, y: int) -> bool:
+        return game_map.is_walkable(x, y) or is_door_closed(game_map, x, y)
+
+    steps = {start: 0}
+    queue = deque([start])
+    while queue:
+        x, y = queue.popleft()
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                there = (x + dx, y + dy)
+                if there in steps or not enterable(*there):
+                    continue
+                if dx and dy and is_diagonal_blocked(game_map, x, y, dx, dy):
+                    continue
+                steps[there] = steps[(x, y)] + 1
+                queue.append(there)
+    return steps
+
+
+def _room_at(rooms, x: int, y: int):
+    return next((r for r in rooms if r.x1 < x < r.x2 and r.y1 < y < r.y2), None)
+
+
+def _layout_of(game_map) -> tuple:
+    """Everything about a place but what holds its navigation unit."""
+    holders = _nav_holders(game_map)
+    things = [
+        (e.name, e.x, e.y, e.item, e.interactable, [i.name for i in e.inventory])
+        for e in game_map.entities
+        if e not in holders
+    ]
+    return game_map.tiles["tile_id"].tolist(), things
 
 
 class TestNavUnitInDungeon:
-    def test_has_nav_unit_parameter_accepted(self):
-        """generate_dungeon should accept has_nav_unit without error."""
-        from world.dungeon_gen import generate_dungeon
+    @pytest.mark.parametrize("first_seed", range(0, 60, 10))
+    def test_finding_it_takes_a_walk_through_the_ship(self, first_seed):
+        for seed in range(first_seed, first_seed + 10):
+            game_map, rooms, exit_pos = _derelict(seed)
+            (holder,) = _nav_holders(game_map)
+            steps = _steps_from(game_map, exit_pos)
+            assert steps[(holder.x, holder.y)] >= NAV_UNIT_MIN_STEPS, f"seed {seed}"
+            room = _room_at(rooms, holder.x, holder.y)
+            assert room is not None and room is not rooms[0], f"seed {seed}"
 
-        game_map, rooms, exit_pos = generate_dungeon(
-            width=80,
-            height=50,
-            seed=42,
-            loc_type="derelict",
-            has_nav_unit=True,
-        )
-        assert game_map is not None
+    def test_it_is_not_always_in_the_same_kind_of_room(self):
+        kinds = set()
+        for seed in range(30):
+            game_map, rooms, _ = _derelict(seed)
+            (holder,) = _nav_holders(game_map)
+            kinds.add(_room_at(rooms, holder.x, holder.y).label)
+        assert len(kinds) >= 2
 
-    def test_nav_unit_placed_in_bridge(self):
-        """When has_nav_unit=True, a nav unit entity should appear in the map."""
-        from world.dungeon_gen import generate_dungeon
+    def test_nothing_shares_its_tile_or_booby_traps_it(self):
+        for seed in range(30):
+            game_map, _, _ = _derelict(seed, max_enemies=0)
+            (holder,) = _nav_holders(game_map)
+            assert [e.name for e in game_map.entities if (e.x, e.y) == (holder.x, holder.y)] == ["Nav Terminal"]
+            assert holder.interactable["hazard"] is None
 
-        # Try several seeds - ship gen is variable; we need one that produces a bridge
-        found = False
-        for seed in range(50):
-            game_map, rooms, exit_pos = generate_dungeon(
-                width=80,
-                height=50,
-                seed=seed,
-                loc_type="derelict",
-                has_nav_unit=True,
-            )
-            bridge_rooms = [r for r in rooms if r.label == "bridge"]
-            if not bridge_rooms:
-                continue
-            nav_ents = [
-                e
-                for e in game_map.entities
-                if e.interactable and e.interactable.get("loot") and e.interactable["loot"].get("type") == "nav_unit"
-            ]
-            if nav_ents:
-                found = True
-                break
-        assert found, "No nav unit placed in bridge across 50 seeds"
+    def test_only_the_terminal_that_holds_it_is_called_a_nav_terminal(self):
+        """An empty namesake on the bridge would pass for a unit that is not there."""
+        for seed in range(30):
+            game_map, _, _ = _derelict(seed)
+            assert [e for e in game_map.entities if e.name == "Nav Terminal"] == _nav_holders(game_map), f"seed {seed}"
+
+    def test_the_same_seed_puts_it_in_the_same_place(self):
+        for seed in range(5):
+            first, second = (_nav_holders(_derelict(seed)[0])[0] for _ in range(2))
+            assert (first.x, first.y) == (second.x, second.y)
+
+    def test_it_changes_nothing_else_about_the_ship(self):
+        for seed in range(10):
+            assert _layout_of(_derelict(seed)[0]) == _layout_of(_derelict(seed, has_nav_unit=False)[0])
+
+    def test_a_ship_too_small_for_the_walk_still_holds_one(self):
+        short_walks = 0
+        for seed in range(40):
+            game_map, _, exit_pos = _derelict(seed, width=24, height=16)
+            (holder,) = _nav_holders(game_map)
+            steps = _steps_from(game_map, exit_pos)
+            assert (holder.x, holder.y) in steps and (holder.x, holder.y) != exit_pos, f"seed {seed}"
+            short_walks += steps[(holder.x, holder.y)] < NAV_UNIT_MIN_STEPS
+        assert short_walks, "no ship here was small enough to try the fallback"
 
     def test_no_nav_unit_when_false(self):
-        """When has_nav_unit=False, no nav_unit loot should appear."""
-        from world.dungeon_gen import generate_dungeon
-
         for seed in range(20):
-            game_map, rooms, exit_pos = generate_dungeon(
-                width=80,
-                height=50,
-                seed=seed,
-                loc_type="derelict",
-                has_nav_unit=False,
-            )
-            nav_ents = [
-                e
-                for e in game_map.entities
-                if e.interactable and e.interactable.get("loot") and e.interactable["loot"].get("type") == "nav_unit"
-            ]
-            assert not nav_ents, f"Nav unit found with has_nav_unit=False (seed={seed})"
+            assert not _nav_holders(_derelict(seed, has_nav_unit=False)[0]), f"seed {seed}"
 
 
 class TestHint:
