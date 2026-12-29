@@ -88,6 +88,13 @@ class TestSwitchTileProperties:
 # ---------------------------------------------------------------------------
 
 
+def _flip(engine, player) -> int:
+    """Flip the switch to the player's left, having said yes to being blown out (see test_fair_warning)."""
+    switch = ToggleSwitchAction(-1, 0)
+    switch.confirmed = True
+    return switch.perform(engine, player)
+
+
 class TestToggleSwitchAction:
     def test_switch_opens_exterior_door(self):
         gm, player = _make_airlock_map()
@@ -97,7 +104,7 @@ class TestToggleSwitchAction:
         assert int(gm.tiles["tile_id"][1, 3]) == int(tile_types.airlock_switch_off["tile_id"])
         assert int(gm.tiles["tile_id"][1, 6]) == int(tile_types.airlock_ext_closed["tile_id"])
 
-        result = ToggleSwitchAction(-1, 0).perform(engine, player)
+        result = _flip(engine, player)
         assert result == 1
 
         # Switch is now on, exterior door open
@@ -109,9 +116,9 @@ class TestToggleSwitchAction:
         engine = MockEngine(gm, player)
 
         # Open first
-        ToggleSwitchAction(-1, 0).perform(engine, player)
+        _flip(engine, player)
         # Then close
-        result = ToggleSwitchAction(-1, 0).perform(engine, player)
+        result = _flip(engine, player)
         assert result == 1
 
         assert int(gm.tiles["tile_id"][1, 3]) == int(tile_types.airlock_switch_off["tile_id"])
@@ -122,14 +129,14 @@ class TestToggleSwitchAction:
         engine = MockEngine(gm, player)
 
         # Open door first
-        ToggleSwitchAction(-1, 0).perform(engine, player)
+        _flip(engine, player)
 
         # Place blocking entity on exterior door
         blocker = Entity(x=1, y=6, name="Blocker", blocks_movement=True, fighter=Fighter(5, 5, 0, 1))
         gm.entities.append(blocker)
 
         # Try to close - should fail
-        result = ToggleSwitchAction(-1, 0).perform(engine, player)
+        result = _flip(engine, player)
         assert result == 0
         # Switch stays on, door stays open
         assert int(gm.tiles["tile_id"][1, 3]) == int(tile_types.airlock_switch_on["tile_id"])

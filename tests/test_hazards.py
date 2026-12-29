@@ -298,3 +298,43 @@ class TestAWeaponBrokenByAHazard:
     def test_a_weapon_that_is_only_damaged_keeps_its_bonus(self):
         player, armed = self._shocked(durability=2)
         assert player.fighter.power == armed
+
+
+class TestShieldedFromRadiation:
+    LEAK = {"type": "radiation", "damage": 1, "dot": 1, "duration": 3}
+
+    def _leak(self, suit, hazard=None):
+        from game.hazards import apply_dot_effects
+
+        engine = _make_engine(suit=suit)
+        trigger_hazard(engine, dict(hazard or self.LEAK), "Reactor")
+        for _ in range(4):
+            apply_dot_effects(engine)
+        return engine
+
+    def test_a_hazard_suit_takes_the_leak(self):
+        from game.suit import HAZARD_SUIT
+
+        engine = self._leak(HAZARD_SUIT.copy())
+        assert engine.player.fighter.hp == 10
+        assert engine.active_effects == []
+        assert engine.suit.turns_left("radiation") < HAZARD_SUIT.turns_left("radiation")
+        assert "Hazard Suit" in engine.message_log.messages[-1][0]
+
+    def test_an_eva_suit_does_not(self):
+        from game.suit import EVA_SUIT
+
+        assert self._leak(EVA_SUIT.copy()).player.fighter.hp == 6
+
+    def test_nor_does_a_hazard_suit_that_is_used_up(self):
+        from game.suit import HAZARD_SUIT
+
+        suit = HAZARD_SUIT.copy()
+        suit.current_pools["radiation"] = 0
+        assert self._leak(suit).player.fighter.hp == 6
+
+    def test_it_is_no_help_against_anything_else(self):
+        from game.suit import HAZARD_SUIT
+
+        engine = self._leak(HAZARD_SUIT.copy(), {"type": "electric", "damage": 2})
+        assert engine.player.fighter.hp == 8

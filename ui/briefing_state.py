@@ -34,7 +34,7 @@ def _suit_summary(suit: Suit) -> str:
     parts = [f"DEF+{suit.defense_bonus}"]
     for hazard, amount in suit.resistances.items():
         turns = amount * suit.DRAIN_INTERVAL
-        parts.append(f"{turns} turns of oxygen" if hazard == "vacuum" else f"{hazard} {turns}")
+        parts.append(f"{turns} turns of oxygen" if hazard == "vacuum" else f"shields you from {hazard}")
     return ", ".join(parts)
 
 

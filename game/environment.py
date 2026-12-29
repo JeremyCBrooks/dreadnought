@@ -52,15 +52,22 @@ MAX_SLAM_DAMAGE = 3
 
 
 def drags_out(game_map: GameMap, door: tuple[int, int], standing: tuple[int, int]) -> bool:
-    """True if opening the closed *door* would drag whoever is at *standing* all the way out of a breach."""
+    """True if opening the closed *door* would drag whoever is at *standing* all the way out into space.
+
+    That is through a breach the door leads to, or through the door itself if
+    it is the outer one of an airlock.
+    """
+    from world import tile_types
+
     game_map.recalculate_hazards()
     vacuum = game_map.hazard_overlays.get("vacuum")
-    if vacuum is None or vacuum[standing]:
+    if vacuum is not None and vacuum[standing]:
         return False  # no air on this side to rush out
+    ways_out = game_map.vacuum_sources()
+    if int(game_map.tiles["tile_id"][door]) == int(tile_types.airlock_ext_closed["tile_id"]):
+        ways_out.append(door)
     clear = walkable(game_map)
-    distance, _ = bfs(
-        game_map.vacuum_sources(), lambda x, y: (x, y) == door or clear(x, y), max_distance=DECOMPRESSION_RANGE - 1
-    )
+    distance, _ = bfs(ways_out, lambda x, y: (x, y) == door or clear(x, y), max_distance=DECOMPRESSION_RANGE - 1)
     return standing in distance
 
 

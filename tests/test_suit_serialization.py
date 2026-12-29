@@ -26,7 +26,7 @@ def test_suit_current_pools_preserved():
     """current_pools may be drained below max - round-trip must keep that exactly."""
     from web.save_load import _suit_from_dict, _suit_to_dict
 
-    suit = HAZARD_SUIT.copy()
+    suit = Suit("Test", {"radiation": 40, "heat": 30})
     suit.current_pools["radiation"] = 7  # drained from 40
     suit.current_pools["heat"] = 0  # fully depleted
 
@@ -124,7 +124,7 @@ def test_dict_to_engine_restores_suit_and_environment():
 
     engine.ship = Ship()
     engine.suit = HAZARD_SUIT.copy()
-    engine.suit.current_pools["heat"] = 5
+    engine.suit.current_pools["radiation"] = 5
     engine.environment = {"vacuum": 1}
     engine.active_effects = [{"type": "gas", "dot": 1, "remaining": 2}]
 
@@ -134,7 +134,7 @@ def test_dict_to_engine_restores_suit_and_environment():
 
     assert new_engine.suit is not None
     assert new_engine.suit.name == "Hazard Suit"
-    assert new_engine.suit.current_pools["heat"] == 5
+    assert new_engine.suit.current_pools["radiation"] == 5
     assert new_engine.environment == {"vacuum": 1}
     assert new_engine.active_effects == [{"type": "gas", "dot": 1, "remaining": 2}]
 

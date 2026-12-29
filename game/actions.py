@@ -481,6 +481,16 @@ class InvestigateAction(Action):
         return 1
 
 
+def _rush_of_air_warning() -> tuple[str, str]:
+    """What the player is told before they let out the air they are standing in."""
+    from game.environment import CLING_DAMAGE
+
+    return (
+        "The air rushing out will drag you to it.",
+        f"Catching the edge costs {CLING_DAMAGE} HP. With no more than that left, you are gone.",
+    )
+
+
 class ToggleDoorAction(Action):
     """Open or close a door at a cardinal offset from the entity."""
 
@@ -506,7 +516,7 @@ class ToggleDoorAction(Action):
             engine.message_log.add_message("The exterior door is controlled by a switch.", WARNING)
             return 0
         elif tile_id in tile_types.SHUT_DOOR_IDS:
-            from game.environment import CLING_DAMAGE, drags_out
+            from game.environment import drags_out
 
             sealed = tile_id != closed_id
             if drags_out(engine.game_map, (tx, ty), (entity.x, entity.y)) and held_back(
@@ -515,8 +525,7 @@ class ToggleDoorAction(Action):
                 self,
                 "OPEN A DOOR ONTO VACUUM?",
                 "Its pressure light is red, and there is a hole in the hull close by.",
-                "The air rushing out will drag you to it.",
-                f"Catching the edge costs {CLING_DAMAGE} HP. With no more than that left, you are gone.",
+                *_rush_of_air_warning(),
             ):
                 return 0
             # Said whatever is in there, so that being asked gives nothing away.
@@ -730,6 +739,17 @@ class ToggleSwitchAction(Action):
         ex, ey = airlock["exterior_door"]
 
         if tile_id == off_id:
+            from game.environment import drags_out
+
+            if drags_out(engine.game_map, (ex, ey), (entity.x, entity.y)) and held_back(
+                engine,
+                entity,
+                self,
+                "OPEN THE OUTER DOOR?",
+                "There is nothing between you and space but that door.",
+                *_rush_of_air_warning(),
+            ):
+                return 0
             # Turn on: open exterior door
             engine.game_map.tiles[sx, sy] = tile_types.airlock_switch_on
             engine.game_map.tiles[ex, ey] = tile_types.airlock_ext_open

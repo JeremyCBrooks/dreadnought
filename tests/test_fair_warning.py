@@ -2,19 +2,29 @@
 
 from __future__ import annotations
 
+import copy
 import random
 
 import numpy as np
 import pytest
 import tcod.event
 
-from game.actions import BumpAction, RangedAction, ToggleDoorAction
+from game.actions import BumpAction, RangedAction, ToggleDoorAction, ToggleSwitchAction
 from game.environment import CLING_DAMAGE, MAX_SLAM_DAMAGE, drags_out
 from game.factories import build_enemy
 from game.loadout import Loadout
 from game.suit import EVA_SUIT, HAZARD_SUIT
 from game.turn import advance_turn
-from tests.conftest import FakeEvent, make_engine, make_weapon, new_game, render_collecting, rush_of_air
+from tests.conftest import (
+    FakeEvent,
+    enter_mission,
+    free_step_from,
+    make_engine,
+    make_weapon,
+    new_game,
+    render_collecting,
+    rush_of_air,
+)
 from ui.briefing_state import BriefingState
 from ui.caution_state import CautionState
 from world import tile_types
@@ -181,6 +191,70 @@ class TestPressureDoors:
         assert asked > 5
 
 
+def _switch_scenes(loc_type: str, seeds):
+    """(seed, engine, way to the switch) for everyone who could flip an airlock's switch, inner door open and shut."""
+    for seed in seeds:
+        plan, _, _ = generate_dungeon(seed=seed, loc_type=loc_type, max_enemies=0)
+        for airlock in plan.airlocks:
+            sx, sy = airlock["switch"]
+            for inner in (tile_types.door_closed, tile_types.door_open):
+                for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1), (1, 1), (1, -1), (-1, 1), (-1, -1)):
+                    engine = make_engine(env={"vacuum": 1}, suit=EVA_SUIT.copy())
+                    engine.game_map = copy.deepcopy(plan)
+                    engine.game_map.tiles[airlock["interior_door"]] = inner
+                    engine.game_map.invalidate_hazards()
+                    if not engine.game_map.is_walkable(sx - dx, sy - dy):
+                        continue
+                    engine.player.x, engine.player.y = sx - dx, sy - dy
+                    engine.game_map.entities.append(engine.player)
+                    engine.game_map.recalculate_hazards()
+                    engine.game_map.pending_decompression = None
+                    yield seed, engine, (dx, dy)
+
+
+class TestAirlockSwitches:
+    @pytest.mark.parametrize("loc_type", ["derelict", "starbase"])
+    def test_it_asks_exactly_when_the_player_would_be_blown_out(self, loc_type):
+        wrong, asked, quiet = [], 0, 0
+        for seed, engine, way in _switch_scenes(loc_type, range(8)):
+            engine.player.fighter.hp = CLING_DAMAGE
+            turn = ToggleSwitchAction(*way).perform(engine, engine.player)
+            warned = engine.screen_request is not None
+            assert turn == (0 if warned else 1)
+            if warned:
+                assert engine.screen_request[0] == "caution"
+                go_on = ToggleSwitchAction(*way)
+                go_on.confirmed = True
+                assert go_on.perform(engine, engine.player) == 1
+            for _ in range(8):
+                if advance_turn(engine) or engine.player.drifting:
+                    break
+            gone = engine.player.drifting or engine.player.fighter.hp <= 0
+            asked, quiet = asked + warned, quiet + (not warned)
+            if gone != warned:
+                wrong.append((seed, (engine.player.x, engine.player.y), way, warned))
+        assert wrong == []
+        assert asked > 5 and quiet > 5
+
+    def test_until_the_player_says_yes_nothing_happens(self):
+        for _, engine, way in _switch_scenes("starbase", range(4)):
+            before = engine.game_map.tiles["tile_id"].copy()
+            if ToggleSwitchAction(*way).perform(engine, engine.player) == 0:
+                assert (engine.game_map.tiles["tile_id"] == before).all()
+                assert not engine.message_log.messages
+                return
+        pytest.fail("no switch asked")
+
+    def test_closing_the_outer_door_never_asks(self):
+        for _, engine, way in _switch_scenes("starbase", range(4)):
+            flip = ToggleSwitchAction(*way)
+            flip.confirmed = True
+            assert flip.perform(engine, engine.player) == 1
+            engine.screen_request = None
+            assert ToggleSwitchAction(*way).perform(engine, engine.player) == 1
+            assert engine.screen_request is None
+
+
 class TestHoldingOn:
     def _blown(self, hp: int):
         engine = _corridor()
@@ -305,6 +379,21 @@ class TestShooting:
         shot.confirmed = True
         assert shot.perform(engine, engine.player) == 1
         assert gun.item["ammo"] == gun.item["max_ammo"] - 1
+
+    @pytest.mark.parametrize("trigger", [K.F, K.RETURN])
+    def test_the_key_that_takes_aim_also_fires(self, trigger):
+        engine, _ = new_game(1)
+        state = enter_mission(engine)
+        dx, dy = free_step_from(engine, engine.player.x, engine.player.y)
+        gun = make_weapon()
+        engine.player.inventory.append(gun)
+        engine.player.loadout = Loadout(slot1=gun)
+        build_enemy_at(engine, "Feral Hound", engine.player.x + dx, engine.player.y + dy)
+        engine.game_map.update_fov(engine.player.x, engine.player.y)
+        state.ev_key(engine, FakeEvent(K.F))
+        assert state._ranged_cursor is not None and gun.item["ammo"] == gun.item["max_ammo"]
+        state.ev_key(engine, FakeEvent(trigger))
+        assert state._ranged_cursor is None and gun.item["ammo"] == gun.item["max_ammo"] - 1
 
     def test_an_enemy_is_shot_without_question(self):
         engine, _, target = self._armed("Feral Hound")

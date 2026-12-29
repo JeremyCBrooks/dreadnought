@@ -260,6 +260,8 @@ class StrategicState(State):
         if key == tcod.event.KeySym.S:
             from ui.tactical_state import TacticalState
 
+            # The arrow key that walks the player back to the helm, tapped once too often, must not steer.
+            self.focus = "locations"
             engine.push_state(TacticalState(explore_ship=True))
             return True
 
@@ -284,6 +286,8 @@ class StrategicState(State):
                 return True
 
         else:  # navigation focus
+            if direction and getattr(event, "repeat", False):
+                return True  # one press, one jump
             if direction:
                 conn_map = self._connection_by_direction()
                 if direction in conn_map:

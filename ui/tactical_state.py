@@ -778,7 +778,7 @@ class TacticalState(State):
                 self._ranged_cursor = (e.x, e.y)
             return True
 
-        if key in confirm_keys():
+        if key in confirm_keys() or is_action("fire", key):
             # Re-check before firing (the weapon may have run dry)
             from game.helpers import ranged_weapon_problem
 

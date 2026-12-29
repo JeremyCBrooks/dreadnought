@@ -209,8 +209,9 @@ class Engine:
                 event = await asyncio.wait_for(input_queue.get(), timeout=timeout)
                 if event is None:  # sentinel: client disconnected
                     return
-                if keys.accepts(event, pressed=event.type == "keydown") and self.current_state:
-                    self.current_state.ev_key(self, event)
+                state = self.current_state
+                if keys.accepts(event, pressed=event.type == "keydown", screen=state) and state:
+                    state.ev_key(self, event)
             except TimeoutError:
                 pass  # animation tick - loop and re-render
 
@@ -248,14 +249,14 @@ class Engine:
                     if isinstance(event, tcod.event.Quit):
                         return
                     if isinstance(event, tcod.event.KeyDown):
-                        if not keys.accepts(event, pressed=True):
+                        if not keys.accepts(event, pressed=True, screen=self.current_state):
                             continue
                         if self.current_state:
                             self.current_state.ev_key(self, event)
                         else:
                             return
                     elif isinstance(event, tcod.event.KeyUp):
-                        if not keys.accepts(event, pressed=False):
+                        if not keys.accepts(event, pressed=False, screen=self.current_state):
                             continue
                         if self.current_state:
                             handled = self.current_state.ev_key(self, event)

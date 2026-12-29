@@ -66,7 +66,7 @@ The whole curve is in `data/regions.py`.
 | Arrows / vi keys (hjklyubn) / numpad | Move (8-directional) |
 | `.` or numpad 5 | Wait |
 | `g` or `,` | Pick up item |
-| `f` | Fire ranged weapon |
+| `f` | Aim your ranged weapon: up/down to change target, `f` or Enter to fire, Esc to stop |
 | `e` | Interact (containers, doors, switches, reactor cores, clues) |
 | `s` | Scan area |
 | `x` | Look mode (cursor inspect tiles/entities) |
@@ -119,7 +119,7 @@ The whole curve is in `data/regions.py`.
 - **Turn-based combat** - melee bump attacks and ranged weapons with ammo and line-of-sight
 - **Enemy AI** - 4-state machine (sleeping → wandering → hunting → fleeing) with configurable vision, aggro, pathfinding, door interaction, variable move speed, and item usage
 - **Environmental hazards** - vacuum, electric, radiation, explosive, gas, structural, explosive decompression, low gravity
-- **Suit system** - EVA Suit (vacuum/cold) and Hazard Suit (radiation/heat) with resistance pools, and an Armoured Suit to be found
+- **Suit system** - EVA Suit (oxygen) and Hazard Suit (armour, and shielding from radiation leaks, but no oxygen), and an Armoured Suit to be found
 - **Equipment** - 2-slot loadout (weapon + scanner/tool), durability, 3-tier scanners
 - **Ship systems** - fuel, hull integrity, cargo hold, nav unit tracker
 - **Procedural galaxy** - on-demand star system generation, multiple locations per system, deterministic seeding

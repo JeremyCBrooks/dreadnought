@@ -149,3 +149,11 @@ class TestRepr:
         r = repr(s)
         assert "EVA Suit" in r
         assert "Suit" in r
+
+
+def test_no_suit_promises_protection_from_what_is_not_in_the_game():
+    from data.hazards import HAZARD_BY_TYPE
+    from game.suit import SUITS
+
+    for suit in SUITS.values():
+        assert set(suit.resistances) <= {"vacuum", *HAZARD_BY_TYPE}, suit.name

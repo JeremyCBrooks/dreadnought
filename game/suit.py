@@ -64,13 +64,13 @@ class Suit:
 # Predefined suits
 EVA_SUIT = Suit(
     name="EVA Suit",
-    resistances={"vacuum": 75, "cold": 10},
+    resistances={"vacuum": 75},
     defense_bonus=0,
 )
 
 HAZARD_SUIT = Suit(
     name="Hazard Suit",
-    resistances={"radiation": 40, "heat": 30},
+    resistances={"radiation": 40},
     defense_bonus=1,
 )
 

@@ -71,6 +71,14 @@ def trigger_hazard(engine: Engine, hazard: dict, source_name: str) -> None:
     damage = hazard.get("damage", 1)
     player = engine.player
 
+    # A suit made for it takes the hit, and with it whatever would have followed.
+    if engine.suit is not None and engine.suit.drain_pool(htype):
+        color = _HAZARD_MESSAGES.get(htype, ("", HAZARD_STRUCTURAL))[1]
+        engine.message_log.add_message(
+            f"{htype.title()} leak from {source_name}! Your {engine.suit.name} takes it.", color
+        )
+        return
+
     if not debug.GOD_MODE:
         cause = HAZARD_EPITAPHS.get(htype, "Killed by {source}")
         hurt_player(engine, damage, cause.format(source=with_article(source_name)))

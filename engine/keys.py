@@ -84,28 +84,40 @@ class KeyRouter:
     whichever of the two keys the player lets go of first. A release counts
     only if its press did: with a modifier held, a browser may report the
     press as some other character, or not at all.
+
+    A key held down while the screen changes was held for the one before. It
+    does nothing on the next until it is pressed afresh, or walking up to the
+    helm would steer the ship and answering a question would walk the player off.
     """
 
     def __init__(self) -> None:
         self._shortcuts: set[int] = set()
         self._held: set[int] = set()  # pressed on their own, and not let go of yet
+        self._stale: set[int] = set()  # held since an earlier screen
+        self._screen: Any = None
 
-    def accepts(self, event: Any, *, pressed: bool) -> bool:
+    def accepts(self, event: Any, *, pressed: bool, screen: Any = None) -> bool:
+        """True if the game should act on *event*, which goes to *screen*."""
         import tcod.event
 
+        if screen is not self._screen:
+            self._screen = screen
+            self._stale = set(self._held)
         if not pressed:
             ours = event.sym in self._held
             self._held.discard(event.sym)
             self._shortcuts.discard(event.sym)
+            self._stale.discard(event.sym)
             return ours and not is_move_key(event.sym)
         if event.mod & (tcod.event.Modifier.CTRL | tcod.event.Modifier.ALT | tcod.event.Modifier.GUI):
             self._shortcuts.add(event.sym)
             self._held.discard(event.sym)
             return False
-        if event.sym in self._shortcuts and getattr(event, "repeat", False):
+        if event.sym in self._shortcuts | self._stale and getattr(event, "repeat", False):
             return False  # still the same press
         # The release may never have come: a shortcut can take the focus away.
         self._shortcuts.discard(event.sym)
+        self._stale.discard(event.sym)
         self._held.add(event.sym)
         return is_move_key(event.sym)
 
