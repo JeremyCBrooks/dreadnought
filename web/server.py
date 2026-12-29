@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import json
+import logging
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Response, WebSocket, WebSocketDisconnect
@@ -19,6 +20,8 @@ from web.auth import _cookies_secure, limiter
 from web.auth import router as auth_router
 from web.chat import router as chat_router
 from web.key_map import BROWSER_TO_KEYSYM, WebKeyEvent, mod_flags
+
+_log = logging.getLogger(__name__)
 
 _IDLE_TTL_SECONDS = 12 * 60 * 60  # 12 hours
 _IDLE_CHECK_INTERVAL = 5 * 60  # 5 minutes
@@ -136,7 +139,7 @@ async def _open_session(ws: WebSocket, username: str, user_id: int) -> game_mana
             return None
 
         from engine.game_state import Engine
-        from web.save_load import OutdatedSaveError, dict_to_engine
+        from web.save_load import OutdatedSaveError, dict_to_engine, milestone
 
         engine = Engine()
         try:
@@ -147,11 +150,31 @@ async def _open_session(ws: WebSocket, username: str, user_id: int) -> game_mana
             await _send_to_portal(ws)
             return None
         session = game_manager.register(username, engine)
+        session.milestone = milestone(engine)
 
     session.connected = True
     session.idle_since = None
     session.force_end = False
     return session
+
+
+async def _save_milestone(session: game_manager.GameSession, user_id: int) -> None:
+    """Save the run if it has reached another milestone, so that a server that dies takes little with it."""
+    from web.save_load import engine_to_dict, milestone
+
+    reached = milestone(session.engine)
+    if reached == session.milestone:
+        return
+    session.milestone = reached
+    async with game_manager.lock(session.username):
+        # The run may have been ended while this waited its turn; don't bring it back.
+        if session.force_end or game_manager.get(session.username) is not session:
+            return
+        try:
+            await db.save_game(user_id, json.dumps(engine_to_dict(session.engine)))
+        except Exception:
+            # The game goes on, and is saved at the next milestone or on disconnect.
+            _log.exception("could not save the run of %s", session.username)
 
 
 @app.websocket("/ws")
@@ -176,6 +199,7 @@ async def game_session(ws: WebSocket) -> None:
             await ws.send_json(data)
         except (RuntimeError, WebSocketDisconnect):
             pass  # WS already closed; engine stops when it reads None from input_queue
+        await _save_milestone(session, user_id)
 
     async def receive_loop() -> None:
         # Starlette ≥1.0 swallows WebSocketDisconnect inside iter_json(), so
@@ -194,6 +218,7 @@ async def game_session(ws: WebSocket) -> None:
                         shift=msg.get("shift", False),
                         ctrl=msg.get("ctrl", False),
                         alt=msg.get("alt", False),
+                        meta=msg.get("meta", False),
                     ),
                     type=msg.get("type", "keydown"),
                 )

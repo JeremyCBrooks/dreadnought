@@ -251,8 +251,9 @@ def _place_asteroid_breaches(
     """Place 1-2 hull breaches on an asteroid/cave map.
 
     Finds rock_wall tiles at the map perimeter adjacent to interior walkable
-    tiles, replaces them with hull_breach, and converts the tile beyond the
-    breach to space.
+    tiles, replaces them with hull_breach, and converts the rock beyond the
+    breach to space. A rock whose caves all stop short of the surface gets a
+    shaft up to it instead: every asteroid is airless, and briefed as such.
     """
     rock_wall_tid = int(tile_types.rock_wall["tile_id"])
     candidates: list[tuple[int, int, int, int]] = []  # (x, y, beyond_x, beyond_y)
@@ -271,22 +272,53 @@ def _place_asteroid_breaches(
                 bx, by = x - dx, y - dy  # beyond = opposite direction
                 if not game_map.in_bounds(nx, ny):
                     continue
-                if not game_map.in_bounds(bx, by):
+                if not game_map.in_bounds(bx, by) or int(game_map.tiles["tile_id"][bx, by]) != rock_wall_tid:
                     continue
                 if bool(game_map.tiles["walkable"][nx, ny]):
                     candidates.append((x, y, bx, by))
                     break
 
     if not candidates:
-        return
+        shaft = _dig_to_surface(game_map, rng)
+        if shaft is None:
+            return
+        candidates = [shaft]
 
     count = min(rng.randint(1, 2), len(candidates))
     chosen = rng.sample(candidates, count)
     for bx, by, sx, sy in chosen:
+        if int(game_map.tiles["tile_id"][bx, by]) != rock_wall_tid:
+            continue  # already open space, beyond the breach before this one
         game_map.tiles[bx, by] = tile_types.hull_breach
         game_map.hull_breaches.append((bx, by))
         game_map.tiles[sx, sy] = tile_types.space
     game_map.has_space = True
+
+
+def _dig_to_surface(game_map: GameMap, rng: random.Random) -> tuple[int, int, int, int] | None:
+    """Dig the shortest straight shaft from a cave towards the edge of the map, stopping short of a breach.
+
+    Returns where the breach goes and the tile beyond it, or None on a map with no cave to dig from.
+    """
+    rock_wall_tid = int(tile_types.rock_wall["tile_id"])
+    tile_ids = game_map.tiles["tile_id"]
+    shafts: list[list[tuple[int, int]]] = []
+    for x, y in np.argwhere(game_map.tiles["walkable"]).tolist():
+        for line in (
+            [(i, y) for i in range(x - 1, -1, -1)],
+            [(i, y) for i in range(x + 1, game_map.width)],
+            [(x, i) for i in range(y - 1, -1, -1)],
+            [(x, i) for i in range(y + 1, game_map.height)],
+        ):
+            if len(line) >= 2 and all(int(tile_ids[tile]) == rock_wall_tid for tile in line):
+                shafts.append(line)
+    if not shafts:
+        return None
+    shortest = min(len(line) for line in shafts)
+    *shaft, breach, beyond = rng.choice([line for line in shafts if len(line) == shortest])
+    for tile in shaft:
+        game_map.tiles[tile] = tile_types.rock_floor
+    return (*breach, *beyond)
 
 
 def _convert_hull_to_space(game_map: GameMap, wall_tile: np.ndarray) -> None:

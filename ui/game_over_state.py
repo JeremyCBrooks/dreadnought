@@ -20,13 +20,16 @@ class GameOverState(State):
         self.cause = cause
         self.title = title or ("YOU ESCAPED!" if victory else "YOU DIED")
         self._fade_start: float = 0.0
+        # Set once a frame has been drawn with the fade complete, prompt and all.
+        self._settled: bool = False
 
     def on_enter(self, engine: Engine) -> None:
         self._fade_start = time.time()
+        self._settled = False
 
     @property
     def needs_animation(self) -> bool:
-        return (time.time() - self._fade_start) < FADE_IN_DURATION
+        return not self._settled
 
     def _alpha(self) -> float:
         elapsed = time.time() - self._fade_start
@@ -77,6 +80,7 @@ class GameOverState(State):
             )
 
         if alpha >= 1.0:
+            self._settled = True
             prompt = "Press Enter to continue"
             console.print(
                 x=cx - len(prompt) // 2,

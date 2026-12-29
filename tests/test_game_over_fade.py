@@ -212,6 +212,7 @@ def test_game_over_needs_animation_during_fade():
     assert state.needs_animation is True
 
     state._fade_start = time.time() - FADE_IN_DURATION - 1.0
+    state.on_render(FakeConsole(), engine)
     assert state.needs_animation is False
 
 

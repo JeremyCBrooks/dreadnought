@@ -40,6 +40,18 @@ def missing_entity_indices(pristine: list[Entity], game_map: GameMap) -> list[in
     return [i for i, e in enumerate(pristine) if id(e) not in on_map]
 
 
+def scanned_entity_indices(pristine: list[Entity]) -> list[int]:
+    """Indices of the *pristine* furnishings the player has scanned, and so can open safely."""
+    return [i for i, e in enumerate(pristine) if e.fighter is None and (e.interactable or {}).get("scanned")]
+
+
+def mark_scanned(pristine: list[Entity], indices: list[int]) -> None:
+    """Have the *pristine* furnishings at *indices* count as scanned."""
+    for i in indices:
+        if 0 <= i < len(pristine) and pristine[i].interactable is not None:
+            pristine[i].interactable["scanned"] = True
+
+
 def item_records(entities: list[Entity]) -> dict[int, tuple[int, int, dict]]:
     """Where each item among *entities* lies and the state it is in, by index."""
     return {i: (e.x, e.y, dict(e.item)) for i, e in enumerate(entities) if e.item is not None}
@@ -200,6 +212,13 @@ def is_mission_item(item: Entity) -> bool:
     from data.items import MISSION_ITEM_TYPES
 
     return bool(item.item) and item.item.get("type") in MISSION_ITEM_TYPES
+
+
+def holds_mission_item(furnishing: Entity) -> bool:
+    """True for a container with something in it that a run cannot be won without."""
+    from data.items import MISSION_ITEM_TYPES
+
+    return ((furnishing.interactable or {}).get("loot") or {}).get("type") in MISSION_ITEM_TYPES
 
 
 def nearest_walkable(game_map: GameMap, x: int, y: int) -> tuple[int, int] | None:

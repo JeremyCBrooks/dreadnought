@@ -221,7 +221,7 @@ class TacticalState(State):
         engine.player = player
 
         # An airlock can let the air out of a place that has plenty.
-        if game_map.hull_breaches or game_map.airlocks:
+        if game_map.can_lose_air:
             engine.environment.setdefault("vacuum", 1)
 
         # Transfer mission loadout to player inventory on entry
@@ -324,7 +324,7 @@ class TacticalState(State):
     def _replay_changes(self, game_map, entry: dict) -> None:
         """Put back what the player already did here on an earlier visit (before a reload)."""
         from game.creatures import acclimatise
-        from game.helpers import remove_entities_at_indices
+        from game.helpers import mark_scanned, remove_entities_at_indices
         from game.interdiction import apply_tile_changes
 
         tile_changes = getattr(self.location, "tile_changes", None)
@@ -332,6 +332,7 @@ class TacticalState(State):
         if tile_changes:
             apply_tile_changes(game_map, tile_changes)
             acclimatise(game_map)  # a door left open may have let the air out
+        mark_scanned(entry["pristine_entities"], getattr(self.location, "scanned_entities", []))
         if consumed:
             # Creatures are left in: a revisit always finds the place lived in
             # again (see respawn_creatures), and these are its new residents.
@@ -353,7 +354,13 @@ class TacticalState(State):
         """Record on the location what the player changed here, so a save keeps it."""
         if self.location is None or not hasattr(self.location, "tile_changes"):
             return
-        from game.helpers import altered_item_indices, changed_tiles, items_left_behind, missing_entity_indices
+        from game.helpers import (
+            altered_item_indices,
+            changed_tiles,
+            items_left_behind,
+            missing_entity_indices,
+            scanned_entity_indices,
+        )
         from game.salvage import holds_nav_unit
 
         self.location.nav_signal = holds_nav_unit(engine.game_map, engine.player)
@@ -374,6 +381,7 @@ class TacticalState(State):
         self.location.left_items = items_left_behind(as_generated, engine.game_map)
         self.location.tile_changes = changed_tiles(entry["pristine_tiles"], engine.game_map)
         self.location.consumed_entities = sorted(altered.union(missing_entity_indices(pristine, engine.game_map)))
+        self.location.scanned_entities = scanned_entity_indices(pristine)
 
     @staticmethod
     def _bring_salvage_home(engine: Engine, player: Entity) -> None:
@@ -414,8 +422,8 @@ class TacticalState(State):
         self.exit_pos = engine.ship.exit_pos
 
         # The interior is pressurized, but vacuum is spatial: it only bites
-        # on tiles an opened airlock has actually vented.
-        engine.environment = {"vacuum": 1} if game_map.airlocks else {}
+        # on tiles a breach or an opened airlock has actually vented.
+        engine.environment = {"vacuum": 1} if game_map.can_lose_air else {}
         engine.suit = engine.suit or EVA_SUIT.copy()
 
         engine.ship.materialize_cargo(game_map, engine.ship.rooms)

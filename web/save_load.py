@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 9
+SAVE_VERSION = 10
 
 
 class OutdatedSaveError(Exception):
@@ -144,6 +144,7 @@ def _ship_to_dict(ship, floor_items: list | None = None, companions: list | None
     """Serialize *ship*, with *floor_items* as cargo and *companions* as crew, without touching the live ship."""
     if ship is None:
         return None
+    from game.helpers import scanned_entity_indices
     from game.shipboard import at_large
 
     return {
@@ -158,6 +159,7 @@ def _ship_to_dict(ship, floor_items: list | None = None, companions: list | None
         # The interior is regenerated from the galaxy seed on load; this is
         # what keeps searched lockers from refilling.
         "consumed_furnishings": ship.consumed_furnishing_indices(),
+        "scanned_furnishings": scanned_entity_indices(ship.furnishings),
         # ...and what keeps the holes in the hull where they were.
         "hull_breaches": [list(pos) for pos in ship.hull_breach_positions()],
         # Those out in the hold while the player is aboard go back into hiding.
@@ -253,6 +255,7 @@ def _wreck_to_dict(wreck) -> dict | None:
         "ship_seed": wreck.ship_seed,
         "tile_changes": [list(change) for change in wreck.tile_changes],
         "consumed_furnishings": list(wreck.consumed_furnishings),
+        "scanned_furnishings": list(wreck.scanned_furnishings),
         "community": wreck.community,
     }
 
@@ -266,6 +269,7 @@ def _wreck_from_dict(d: dict | None):
         ship_seed=d["ship_seed"],
         tile_changes=[tuple(change) for change in d["tile_changes"]],
         consumed_furnishings=list(d["consumed_furnishings"]),
+        scanned_furnishings=list(d["scanned_furnishings"]),
         community=d["community"],
     )
 
@@ -293,6 +297,7 @@ def _galaxy_to_dict(galaxy) -> dict | None:
                     "is_dreadnought": loc.is_dreadnought,
                     "tile_changes": [list(change) for change in loc.tile_changes],
                     "consumed_entities": list(loc.consumed_entities),
+                    "scanned_entities": list(loc.scanned_entities),
                     "left_items": [_entity_to_dict(item) for item in loc.left_items],
                     "accounts": {species: dict(account) for species, account in loc.accounts.items()},
                     "system_name": loc.system_name,
@@ -357,6 +362,7 @@ def _galaxy_from_dict(d: dict | None):
             loc.wreck = _wreck_from_dict(loc_data["wreck"])
             loc.tile_changes = [tuple(change) for change in loc_data["tile_changes"]]
             loc.consumed_entities = list(loc_data["consumed_entities"])
+            loc.scanned_entities = list(loc_data["scanned_entities"])
             loc.left_items = [_entity_from_dict(item) for item in loc_data["left_items"]]
             loc.accounts = {species: dict(account) for species, account in loc_data["accounts"].items()}
             locations.append(loc)
@@ -568,6 +574,13 @@ def engine_to_dict(engine: Engine) -> dict:
     }
 
 
+def milestone(engine: Engine) -> tuple:
+    """How far the run has come, in the steps worth saving at: a run or a mission begun or over, another system."""
+    galaxy = engine.galaxy
+    where = (galaxy.seed, galaxy.current_system) if galaxy is not None else None
+    return where, _game_over_record(engine) is not None, is_mid_mission(engine)
+
+
 def _finish_mission(engine: Engine) -> None:
     """Do for a save made mid-mission what walking out would have done.
 
@@ -629,7 +642,10 @@ def dict_to_engine(data: dict, engine: Engine) -> None:
     engine.turn_counter = data["turn_counter"]
 
     if engine.ship is not None:
+        from game.helpers import mark_scanned
+
         engine.ship.generate_interior(engine.galaxy.seed)
+        mark_scanned(engine.ship.furnishings, data["ship"]["scanned_furnishings"])
         engine.ship.remove_furnishings(data["ship"]["consumed_furnishings"])
         engine.ship.restore_hull_breaches([tuple(pos) for pos in data["ship"]["hull_breaches"]])
         # Active interdictions: composite map is rebuilt lazily in

@@ -1,6 +1,7 @@
 """Shared input key maps used across all UI states."""
 
 from functools import cache
+from typing import Any
 
 
 @cache
@@ -73,6 +74,33 @@ def action_keys() -> dict[str, tuple[set[int], str, str]]:
         "quit": ({K.Q}, "Q", "quit"),
         "cargo": ({K.C}, "c", "cargo"),
     }
+
+
+class KeyRouter:
+    """Picks the key events the game acts on: move keys when pressed, so they repeat, and all others when released.
+
+    A key pressed with Ctrl, Alt or the system key held is a shortcut meant
+    for the browser or the window, and so is its release, whichever of the
+    two keys the player lets go of first.
+    """
+
+    def __init__(self) -> None:
+        self._shortcuts: set[int] = set()
+
+    def accepts(self, event: Any, *, pressed: bool) -> bool:
+        import tcod.event
+
+        if not pressed:
+            if event.sym in self._shortcuts:
+                self._shortcuts.remove(event.sym)
+                return False
+            return not is_move_key(event.sym)
+        if event.mod & (tcod.event.Modifier.CTRL | tcod.event.Modifier.ALT | tcod.event.Modifier.GUI):
+            self._shortcuts.add(event.sym)
+            return False
+        # The release may never have come: a shortcut can take the focus away.
+        self._shortcuts.discard(event.sym)
+        return is_move_key(event.sym)
 
 
 def is_action(name: str, sym: int) -> bool:

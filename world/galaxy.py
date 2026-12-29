@@ -62,6 +62,7 @@ class Location:
         # from its seed, so a reload doesn't restock a looted place.
         self.tile_changes: list[tuple[int, int, int]] = []
         self.consumed_entities: list[int] = []
+        self.scanned_entities: list[int] = []
         # Items lying here (or held by a creature that would leave them behind)
         # that the place was not generated with.
         self.left_items: list[Entity] = []

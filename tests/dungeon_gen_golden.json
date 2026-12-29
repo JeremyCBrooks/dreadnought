@@ -40,20 +40,20 @@
     "entities": "dc93985bd53edb4c"
   },
   "asteroid-1": {
-    "structure": "644da909437ad00e",
-    "tiles": "a6918708197bb103",
+    "structure": "365b9ee454d750b8",
+    "tiles": "d591a92977a1c55e",
     "rooms": "5506a3945dd1a7aa",
-    "map": "0d0abd0b4f151862",
+    "map": "e3c8b3522222a316",
     "lights": "0582b69ac81cd427",
-    "entities": "0e89b380fb94d4bd"
+    "entities": "f587833d3e7518d9"
   },
   "asteroid-2": {
-    "structure": "23959a7f8a792fb5",
-    "tiles": "63a58adb2d384d3e",
+    "structure": "42ccc25921923c9e",
+    "tiles": "e2efab48e8fcedcd",
     "rooms": "a6f738435543183a",
-    "map": "0d0abd0b4f151862",
+    "map": "84060fbc24afb620",
     "lights": "55a23271afd0bd77",
-    "entities": "6afe617fa12e42ba"
+    "entities": "b41390403265aa17"
   },
   "asteroid-3": {
     "structure": "d40139ce08d10adb",

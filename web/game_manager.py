@@ -29,6 +29,8 @@ class GameSession:
     _gather_task: asyncio.Task | None = None
     connected: bool = False
     idle_since: datetime | None = None
+    # How far the run had come when it was last saved (see web.save_load.milestone).
+    milestone: tuple | None = None
 
     async def broadcast(self, frame: dict) -> None:
         """Update tile_state from frame and fan out to all watcher queues."""

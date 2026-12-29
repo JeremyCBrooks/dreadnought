@@ -14,7 +14,7 @@ class WebKeyEvent:
     type: str = "keydown"
 
 
-def mod_flags(*, shift: bool, ctrl: bool, alt: bool) -> int:
+def mod_flags(*, shift: bool, ctrl: bool, alt: bool, meta: bool = False) -> int:
     """Return a tcod-compatible modifier bitmask."""
     import tcod.event
 
@@ -25,6 +25,8 @@ def mod_flags(*, shift: bool, ctrl: bool, alt: bool) -> int:
         flags |= tcod.event.Modifier.LCTRL
     if alt:
         flags |= tcod.event.Modifier.LALT
+    if meta:
+        flags |= tcod.event.Modifier.LGUI
     return flags
 
 

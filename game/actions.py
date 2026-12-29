@@ -689,7 +689,7 @@ class ToggleSwitchAction(Action):
             engine.message_log.add_message("You flip the switch. The exterior door grinds open.", WARNING)
         else:
             # Turn off: close exterior door
-            if engine.game_map.get_blocking_entity(ex, ey):
+            if engine.game_map.get_blocking_entity(ex, ey) or engine.game_map.get_items_at(ex, ey):
                 engine.message_log.add_message("Something is blocking the exterior door.", WARNING)
                 return 0
             engine.game_map.tiles[sx, sy] = tile_types.airlock_switch_off

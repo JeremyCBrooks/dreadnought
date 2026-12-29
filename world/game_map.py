@@ -114,6 +114,11 @@ class GameMap:
                 return e
         return None
 
+    @property
+    def can_lose_air(self) -> bool:
+        """True if there is, or could be, a way out for the air here: a hole in the hull or an airlock."""
+        return bool(self.hull_breaches or self.airlocks)
+
     def vacuum_sources(self) -> list[tuple[int, int]]:
         """Where air is escaping: hull breaches and open exterior airlock doors."""
         ext_open = self.tiles["tile_id"] == int(tile_types.airlock_ext_open["tile_id"])

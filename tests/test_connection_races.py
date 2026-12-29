@@ -12,7 +12,9 @@ import pytest_asyncio
 import web.db as db
 import web.game_manager as gm
 from engine.game_state import Engine
-from tests.conftest import new_game
+from game.entity import Entity
+from tests.conftest import enter_mission, new_game
+from ui.game_over_state import GameOverState
 from ui.strategic_state import StrategicState
 from web.auth import end_game
 from web.save_load import dict_to_engine, engine_to_dict
@@ -251,3 +253,113 @@ async def test_a_player_back_before_eviction_reaches_them_is_left_alone(player, 
     ws.hang_up()
     await _finish(playing)
     assert still_there
+
+
+class PlayingSocket(FakeSocket):
+    """A player's socket that can also send something, to have the game draw again."""
+
+    def __init__(self, token: str) -> None:
+        super().__init__(token)
+        self._keys: asyncio.Queue = asyncio.Queue()
+
+    async def iter_json(self):
+        while (message := await self._keys.get()) is not None:
+            yield message
+
+    def press(self, key: str) -> None:
+        self._keys.put_nowait({"type": "keyup", "key": key, "code": key})
+
+    def hang_up(self) -> None:
+        self._keys.put_nowait(None)
+
+
+class TestCheckpoints:
+    """A run is saved as it goes, not only when the player disconnects: the server may not live to see that."""
+
+    async def _connected(self, token: str):
+        ws = PlayingSocket(token)
+        task = asyncio.create_task(game_session(ws))
+        await self._until(lambda: ws.sent)
+        return ws, task, gm.get("alice").engine
+
+    @staticmethod
+    async def _until(done) -> None:
+        async with asyncio.timeout(5):
+            while not done():
+                await asyncio.sleep(0.01)
+
+    @staticmethod
+    async def _saved_when(user_id: int, expected) -> dict:
+        async with asyncio.timeout(5):
+            while not expected(saved := await db.load_game(user_id)):
+                await asyncio.sleep(0.01)
+        return saved
+
+    async def test_the_end_of_a_run_is_saved_at_once(self, player):
+        user_id, token = player
+        ws, task, engine = await self._connected(token)
+        engine.push_state(GameOverState(cause="Mauled by a Feral Hound"))
+        ws.press("Escape")
+        saved = await self._saved_when(user_id, lambda save: save.get("dead"))
+        assert saved["cause"] == "Mauled by a Feral Hound"
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_the_next_run_replaces_it_at_once(self, player):
+        from game.new_run import start_run
+
+        user_id, token = player
+        ws, task, engine = await self._connected(token)
+        start_run(engine, 4242)
+        ws.press("Escape")
+        await self._saved_when(user_id, lambda save: (save.get("galaxy") or {}).get("seed") == 4242)
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_what_a_mission_brought_home_is_saved_at_once(self, player):
+        user_id, token = player
+        ws, task, engine = await self._connected(token)
+        enter_mission(engine)
+        ws.press("Escape")
+        await self._saved_when(user_id, lambda save: save["mid_mission"])
+        engine.player.inventory.append(Entity(name="Navigation Unit", item={"type": "nav_unit", "value": 1}))
+        engine.pop_state()
+        ws.press("Escape")
+        saved = await self._saved_when(user_id, lambda save: not save["mid_mission"])
+        assert saved["ship"]["nav_units"] == 1
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_an_ordinary_turn_is_not_saved(self, player, monkeypatch):
+        _, token = player
+        ws, task, _ = await self._connected(token)
+        saves = []
+        monkeypatch.setattr(db, "save_game", lambda *args: saves.append(args) or asyncio.sleep(0))
+        frames = len(ws.sent)
+        for _ in range(3):
+            ws.press("Escape")
+        await self._until(lambda: len(ws.sent) >= frames + 3)
+        assert saves == []
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_a_save_that_fails_does_not_end_the_game(self, player, monkeypatch):
+        _, token = player
+        ws, task, engine = await self._connected(token)
+        tried = []
+
+        async def broken(*args) -> None:
+            tried.append(args)
+            raise OSError("disk full")
+
+        with monkeypatch.context() as patch:
+            patch.setattr(db, "save_game", broken)
+            enter_mission(engine)
+            ws.press("Escape")
+            await self._until(lambda: tried)
+            frames = len(ws.sent)
+            ws.press("Escape")
+            await self._until(lambda: len(ws.sent) > frames)
+            assert not task.done()
+        ws.hang_up()
+        await _finish(task)

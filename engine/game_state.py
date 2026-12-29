@@ -175,10 +175,12 @@ class Engine:
         import tcod.console
 
         from engine.console_serializer import serialize_delta
+        from engine.keys import KeyRouter
 
         console = tcod.console.Console(self.CONSOLE_WIDTH, self.CONSOLE_HEIGHT, order="F")
         prev_tiles = None
         shown_seed: int | None = None
+        keys = KeyRouter()
 
         while True:
             console.clear()
@@ -207,14 +209,8 @@ class Engine:
                 event = await asyncio.wait_for(input_queue.get(), timeout=timeout)
                 if event is None:  # sentinel: client disconnected
                     return
-                # Mirror run() routing: move keys fire on keydown, all others on keyup.
-                from engine.keys import is_move_key as _is_move
-
-                is_move = _is_move(event.sym)
-                is_down = event.type == "keydown"
-                if (is_move and is_down) or (not is_move and not is_down):
-                    if self.current_state:
-                        self.current_state.ev_key(self, event)
+                if keys.accepts(event, pressed=event.type == "keydown") and self.current_state:
+                    self.current_state.ev_key(self, event)
             except TimeoutError:
                 pass  # animation tick - loop and re-render
 
@@ -225,8 +221,9 @@ class Engine:
         import tcod.event
 
         from engine.font import load_tileset
-        from engine.keys import is_move_key
+        from engine.keys import KeyRouter
 
+        keys = KeyRouter()
         tileset = load_tileset()
         with tcod.context.new(
             columns=self.CONSOLE_WIDTH,
@@ -251,14 +248,14 @@ class Engine:
                     if isinstance(event, tcod.event.Quit):
                         return
                     if isinstance(event, tcod.event.KeyDown):
-                        if not is_move_key(event.sym):
+                        if not keys.accepts(event, pressed=True):
                             continue
                         if self.current_state:
                             self.current_state.ev_key(self, event)
                         else:
                             return
                     elif isinstance(event, tcod.event.KeyUp):
-                        if is_move_key(event.sym):
+                        if not keys.accepts(event, pressed=False):
                             continue
                         if self.current_state:
                             handled = self.current_state.ev_key(self, event)

@@ -229,11 +229,13 @@ function sendKey(type, e) {
     shift: e.shiftKey,
     ctrl: e.ctrlKey,
     alt: e.altKey,
+    meta: e.metaKey,
   }));
 }
 
 document.addEventListener("keydown", (e) => {
-  if (SUPPRESS.has(e.key)) e.preventDefault();
+  // With a modifier held it is a browser shortcut (Alt+Left goes back): the server ignores those.
+  if (SUPPRESS.has(e.key) && !(e.ctrlKey || e.altKey || e.metaKey)) e.preventDefault();
   if (!_watchMode) sendKey("keydown", e);
 });
 

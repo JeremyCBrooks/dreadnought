@@ -565,19 +565,30 @@ def _close_doors(engine: Engine, creature: Entity) -> bool:
     return False
 
 
+def _worth_scavenging(thing: Entity) -> bool:
+    """True for a loose item or a furnishing a scavenger may empty: never one the player's run depends on."""
+    from game.helpers import holds_mission_item, is_mission_item
+
+    if thing.fighter is not None:
+        return False
+    if thing.item is not None:
+        return not is_mission_item(thing)
+    return thing.interactable is not None and not holds_mission_item(thing)
+
+
 def _scavenge(engine: Engine, creature: Entity) -> bool:
     """Pick up a loose item, or empty a container, within reach."""
     game_map = engine.game_map
     reach = {(creature.x, creature.y), *_neighbours(creature.x, creature.y)}
     for thing in list(game_map.entities):
-        if (thing.x, thing.y) not in reach or thing.fighter is not None:
+        if (thing.x, thing.y) not in reach or not _worth_scavenging(thing):
             continue
         if thing.item is not None and creature.can_carry():
             game_map.entities.remove(thing)
             creature.inventory.append(thing)
             announce(engine, thing.x, thing.y, f"The {creature.name} pockets the {thing.name}.")
             return True
-        if thing.interactable and thing.interactable.get("kind") != "service":
+        if thing.interactable:
             from game.factories import build_item_entity
 
             loot = thing.interactable.get("loot")
@@ -595,11 +606,7 @@ def scavenging_targets(engine: Engine, creature: Entity) -> list[tuple[int, int]
     """Where a scavenger would like to be: on every loose item and container it can reach."""
     if "scavenge" not in creature.ai_config.get("chores", ()):
         return []
-    return [
-        (e.x, e.y)
-        for e in engine.game_map.entities
-        if e.fighter is None and (e.item is not None or (e.interactable and e.interactable.get("kind") != "service"))
-    ]
+    return [(e.x, e.y) for e in engine.game_map.entities if _worth_scavenging(e)]
 
 
 _CHORES: dict[str, Callable[[Engine, Entity], bool]] = {

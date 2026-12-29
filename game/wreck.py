@@ -29,6 +29,8 @@ class WreckRecord:
     tile_changes: list[tuple[int, int, int]] = field(default_factory=list)
     # Indices of furnishings already searched; they regenerate in the same order.
     consumed_furnishings: list[int] = field(default_factory=list)
+    # Indices of furnishings the player has scanned, whose traps they can avoid.
+    scanned_furnishings: list[int] = field(default_factory=list)
     # The wreck community that has moved in since (see game.shipboard.colonise_wrecks).
     community: str | None = None
     # --- Transient: the freshly generated ship the live map is diffed against ---
@@ -39,10 +41,11 @@ class WreckRecord:
         """Re-read the player's changes from the live wreck map built from this record."""
         if self.pristine_tile_ids is None or self.pristine_furnishings is None:
             return
-        from game.helpers import changed_tiles, missing_entity_indices
+        from game.helpers import changed_tiles, missing_entity_indices, scanned_entity_indices
 
         self.tile_changes = changed_tiles(self.pristine_tile_ids, game_map)
         self.consumed_furnishings = missing_entity_indices(self.pristine_furnishings, game_map)
+        self.scanned_furnishings = scanned_entity_indices(self.pristine_furnishings)
 
 
 def build_wreck_map(record: WreckRecord) -> tuple[GameMap, list, tuple[int, int] | None]:
@@ -51,7 +54,7 @@ def build_wreck_map(record: WreckRecord) -> tuple[GameMap, list, tuple[int, int]
     Changes that do not land on the ship's own hull are ignored, so a record
     made from a composite map cannot carry the player's ship across.
     """
-    from game.helpers import remove_entities_at_indices
+    from game.helpers import mark_scanned, remove_entities_at_indices
     from game.interdiction import apply_tile_changes
     from world import tile_types
     from world.boarding_ship import generate_pirate_ship
@@ -68,6 +71,7 @@ def build_wreck_map(record: WreckRecord) -> tuple[GameMap, list, tuple[int, int]
         if game_map.in_bounds(x, y) and int(pristine[x, y]) != space_id
     ]
     apply_tile_changes(game_map, on_hull)
+    mark_scanned(record.pristine_furnishings, record.scanned_furnishings)
     remove_entities_at_indices(record.pristine_furnishings, record.consumed_furnishings, game_map)
     return game_map, rooms, exit_pos
 
