@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 17
+SAVE_VERSION = 18
 
 
 class OutdatedSaveError(Exception):
@@ -560,9 +560,11 @@ def engine_to_dict(engine: Engine) -> dict:
         return game_over
 
     floor_items: list = []
+    stowaway: str | None = None
     for state in engine.states:
         if isinstance(state, TacticalState):
             floor_items = state.flush_for_save(engine)
+            stowaway = state.stowaway(engine)
             break
 
     return {
@@ -577,6 +579,7 @@ def engine_to_dict(engine: Engine) -> dict:
         "active_effects": [dict(e) for e in engine.active_effects],
         "turn_counter": engine.turn_counter,
         "mid_mission": is_mid_mission(engine),
+        "stowaway": stowaway,
     }
 
 
@@ -587,18 +590,21 @@ def milestone(engine: Engine) -> tuple:
     return where, _game_over_record(engine) is not None, is_mid_mission(engine)
 
 
-def _finish_mission(engine: Engine) -> None:
+def _finish_mission(engine: Engine, stowaway: str | None) -> None:
     """Do for a save made mid-mission what walking out would have done.
 
     Loading puts the player at the helm, so salvage in their pack goes to the
-    ship, and a boarding craft they had cleared is left behind as a wreck.
+    ship, a *stowaway* may slip aboard, and a boarding craft they had cleared is
+    left behind as a wreck.
     """
     from game.interdiction import current_interdiction, resolve_if_cleared
     from game.salvage import unload_mission_salvage
+    from game.shipboard import take_on_stowaway
     from game.wreck import leave_wreck
 
     if engine.saved_player is not None and engine.ship is not None:
         unload_mission_salvage(engine, engine.saved_player["inventory"])
+    take_on_stowaway(engine, stowaway)
     resolve_if_cleared(engine)
     interdiction = current_interdiction(engine)
     if interdiction is not None and interdiction.resolved:
@@ -658,6 +664,6 @@ def dict_to_engine(data: dict, engine: Engine) -> None:
         # prepare_ship_entry when the player next presses [S].
 
     if data["mid_mission"]:
-        _finish_mission(engine)
+        _finish_mission(engine, data["stowaway"])
 
     engine.push_state(StrategicState(engine.galaxy))

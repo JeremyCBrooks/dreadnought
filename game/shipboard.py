@@ -33,16 +33,21 @@ def _living(game_map: GameMap) -> list[Entity]:
 # ---- Leaving a mission ----
 
 
-def take_on_stowaways(engine: Engine, game_map: GameMap, rng: Any) -> None:
-    """Let at most one of the vermin left alive here slip into the cargo hold."""
-    if engine.ship is None:
-        return
+def next_stowaway(game_map: GameMap, rng: Any) -> str | None:
+    """The species of whichever of the vermin left alive here slips aboard if the player leaves now: one at most."""
     for creature in _living(game_map):
         stowaway = creature.ai_config.get("stowaway")
         if stowaway and rng.random() < stowaway["chance"]:
-            engine.ship.stowaways.append(creature.ai_config["species"])
-            engine.message_log.add_message("Something scrabbles into the cargo hold behind you.", WARNING)
-            return
+            return creature.ai_config["species"]
+    return None
+
+
+def take_on_stowaway(engine: Engine, species: str | None) -> None:
+    """Let one of *species*, if any, into the cargo hold."""
+    if engine.ship is None or species is None:
+        return
+    engine.ship.stowaways.append(species)
+    engine.message_log.add_message("Something scrabbles into the cargo hold behind you.", WARNING)
 
 
 def companions_at_heel(engine: Engine, game_map: GameMap | None) -> list[Entity]:

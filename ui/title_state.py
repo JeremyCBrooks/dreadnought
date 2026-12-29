@@ -33,6 +33,9 @@ class TitleState(State):
         from engine.keys import cancel_keys
 
         if event.sym in cancel_keys():
+            if engine.on_quit is not None:  # on the server, back to the portal; there is no run here to lose
+                engine.on_quit()
+                return True
             return False
 
         from game.new_run import start_run

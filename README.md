@@ -71,7 +71,6 @@ The whole curve is in `data/regions.py`.
 | `s` | Scan area |
 | `x` | Look mode (cursor inspect tiles/entities) |
 | `i` | Open inventory |
-| `c` | Open cargo management |
 | `Shift+Q` | Quit to title |
 | `PgUp` / `PgDn` | Scroll message log |
 
@@ -82,6 +81,7 @@ The whole curve is in `data/regions.py`.
 | `Tab` | Toggle focus: locations ↔ star map |
 | Arrows / vi keys | Select location or navigate to adjacent system |
 | `Enter` | Dock at selected location |
+| `s` | Go aboard your own ship |
 | `m` | Open galaxy map |
 | `c` | Open cargo management |
 | `Esc` | Quit confirmation |

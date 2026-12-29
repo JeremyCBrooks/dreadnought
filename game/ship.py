@@ -175,42 +175,55 @@ class Ship:
         return True
 
     def materialize_cargo(self, game_map: GameMap, rooms: list | None) -> None:
-        """Place items from cargo onto the ship floor, then clear cargo.
+        """Place items from cargo onto the ship floor, as near the middle of the hold as there is space.
 
-        Items are dropped near the cargo-hold room centre.  Falls back to
-        ``rooms[0]`` when no room is labelled ``"cargo"``.  Returns early
-        without placing anything when *rooms* is empty or None.
+        Falls back to ``rooms[0]`` when no room is labelled ``"cargo"``. What
+        finds no space stays in the cargo list, as does everything when *rooms*
+        is empty or None.
         """
         if not rooms:
             return
 
-        from game.helpers import find_drop_tile, lay_at
+        from game.helpers import lay_at
 
         # Pick the cargo-hold room, falling back to the first room.
         room = next((r for r in rooms if r.label == "cargo"), rooms[0])
-        cx, cy = room.center
-
-        placed = 0
-        for item in self.cargo:
-            tile = find_drop_tile(game_map, cx, cy)
-            if tile is None:
-                # 3x3 neighbourhood is full - scan the entire map for space.
-                tile = next(
-                    (
-                        (x, y)
-                        for x in range(game_map.width)
-                        for y in range(game_map.height)
-                        if game_map.is_walkable(x, y) and not game_map.get_items_at(x, y)
-                    ),
-                    None,
-                )
-            if tile is None:
-                # No space at all - leave remaining items in cargo.
-                break
+        stowed = list(zip(self.cargo, self._deck_space(game_map, room.center), strict=False))
+        for item, tile in stowed:
             lay_at(item, game_map, tile)
-            placed += 1
+        del self.cargo[: len(stowed)]
 
-        del self.cargo[:placed]
+    def _deck_space(self, game_map: GameMap, middle: tuple[int, int]) -> list[tuple[int, int]]:
+        """Where cargo can lie on this ship, nearest *middle* first: clear deck, and nowhere it would be in the way."""
+        from world import tile_types
+        from world.grid import NEIGHBOURS_8, bfs, walkable
+
+        clear = walkable(game_map)
+        tile_ids = game_map.tiles["tile_id"]
+        in_the_way = {
+            int(tile["tile_id"])
+            for tile in (
+                tile_types.hull_breach,  # a patch needs it clear
+                tile_types.airlock_floor,
+                tile_types.airlock_ext_open,
+                tile_types.door_open,
+            )
+        }
+
+        def aboard(x: int, y: int) -> bool:
+            if not game_map.in_bounds(x, y) or not self._is_own_tile(x, y):
+                return False
+            return clear(x, y) or int(tile_ids[x, y]) in tile_types.SHUT_DOOR_IDS
+
+        distance, _ = bfs([middle], aboard, steps=NEIGHBOURS_8)
+        return [
+            tile
+            for tile in distance
+            if clear(*tile)
+            and int(tile_ids[tile]) not in in_the_way
+            and not game_map.get_items_at(*tile)
+            and not game_map.get_interactable_at(*tile)
+        ]
 
     @staticmethod
     def floor_items(game_map: GameMap) -> list[Entity]:

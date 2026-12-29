@@ -307,9 +307,9 @@ class TacticalState(State):
                     restore_original_ship_map(interdiction, engine.ship)
             else:
                 self._bring_salvage_home(engine, p)
-                from game.shipboard import adopt_companions, take_on_stowaways
+                from game.shipboard import adopt_companions, take_on_stowaway
 
-                take_on_stowaways(engine, engine.game_map, engine.rng("stowaways"))
+                take_on_stowaway(engine, self.stowaway(engine))
                 adopt_companions(engine, engine.game_map)
                 self._remember_changes(engine)
                 key = _area_key(self.location)
@@ -364,6 +364,14 @@ class TacticalState(State):
 
         for item in getattr(self.location, "left_items", ()):
             put_down(item, game_map, item.x, item.y)
+
+    def stowaway(self, engine: Engine) -> str | None:
+        """The species that will slip into the hold if the mission ends this turn, whether by the hatch or by a save."""
+        from game.shipboard import next_stowaway
+
+        if getattr(self, "explore_ship", False) or engine.game_map is None:
+            return None
+        return next_stowaway(engine.game_map, engine.rng("stowaways"))
 
     def _remember_changes(self, engine: Engine) -> None:
         """Record on the location what the player changed here, so a save keeps it."""
@@ -426,6 +434,7 @@ class TacticalState(State):
     def _enter_ship(self, engine: Engine) -> None:
         """Set up the engine to explore the player's own ship interior."""
         from game.entity import PLAYER_MAX_INVENTORY
+        from game.helpers import make_way
         from game.interdiction import prepare_ship_entry
         from game.loadout import Loadout
         from game.player_state import new_player
@@ -450,6 +459,7 @@ class TacticalState(State):
 
         # Place / restore player at exit (docking hatch)
         px, py = self.exit_pos
+        make_way(game_map, px, py)
         player = new_player(px, py)
         self._restore_player_from_saved(player, engine)
         if player.loadout is None:
@@ -662,7 +672,6 @@ class TacticalState(State):
             self._handle_player_death(engine, epitaph(engine))
             return
 
-        position = (engine.player.x, engine.player.y)
         for tick in range(consumed):
             engine.player_committed = committed or tick > 0
             self._after_player_turn(engine)
@@ -674,7 +683,7 @@ class TacticalState(State):
 
         self._update_fov_with_scan(engine)
         self._notice_clues(engine)
-        if moved or (engine.player.x, engine.player.y) != position:
+        if self._look_cursor is None and self._ranged_cursor is None:
             self._update_ground_underfoot(engine)
 
     def _after_player_turn(self, engine: Engine) -> None:

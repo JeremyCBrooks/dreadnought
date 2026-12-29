@@ -154,6 +154,13 @@ class WaitAction(Action):
         return 1
 
 
+def _step_cost(engine: Engine) -> int:
+    """How many turns a step takes the player here."""
+    from game.environment import has_low_gravity
+
+    return 2 if has_low_gravity(engine) else 1
+
+
 class MovementAction(Action):
     def __init__(self, dx: int, dy: int) -> None:
         self.dx = dx
@@ -175,11 +182,7 @@ class MovementAction(Action):
         entity.x = dest_x
         entity.y = dest_y
         engine.game_map.invalidate_entity_index()
-        from game.environment import has_low_gravity
-
-        if has_low_gravity(engine):
-            return 2
-        return 1
+        return _step_cost(engine)
 
 
 class MeleeAction(Action):
@@ -232,7 +235,7 @@ class BumpAction(Action):
                 target.x, target.y = entity.x, entity.y
                 entity.x, entity.y = dest_x, dest_y
                 engine.game_map.invalidate_entity_index()
-                return 1
+                return _step_cost(engine)
             if _spares_the_harmless(engine, entity, self, target):
                 return 0
             return MeleeAction(target).perform(engine, entity)

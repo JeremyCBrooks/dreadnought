@@ -162,9 +162,11 @@ async function refreshChat() {
   const r = await api("GET", url);
   if (!r || !r.ok) return;
   const data = await r.json();
+  // Another refresh may have shown some of these while this one was under way.
+  const messages = data.messages.filter((m) => m.id > chatLatestId);
   const append = chatLatestId > 0;
-  if (data.messages.length > 0) {
-    renderChatMessages(data.messages, append);
+  if (messages.length > 0) {
+    renderChatMessages(messages, append);
   } else if (!append) {
     renderChatMessages([], false);
   }

@@ -253,6 +253,20 @@ def nearest_walkable(game_map: GameMap, x: int, y: int) -> tuple[int, int] | Non
     return None
 
 
+def make_way(game_map: GameMap, x: int, y: int) -> None:
+    """Move whoever stands at (x, y) to the nearest free tile, if there is one."""
+    from world.grid import NEIGHBOURS_8, bfs, walkable
+
+    occupant = game_map.get_blocking_entity(x, y)
+    if occupant is None:
+        return
+    distance, _ = bfs([(x, y)], walkable(game_map), steps=NEIGHBOURS_8)
+    spot = next((t for t in distance if not game_map.get_blocking_entity(*t)), None)
+    if spot is not None:
+        occupant.x, occupant.y = spot
+        game_map.invalidate_entity_index()
+
+
 def put_down(item: Entity, game_map: GameMap, x: int, y: int) -> bool:
     """Lay *item* on the floor at or near (x, y). False if there is no floor at all."""
     spot = find_drop_tile(game_map, x, y) or nearest_walkable(game_map, x, y)
@@ -271,13 +285,15 @@ def items_left_behind(pristine: list[Entity], game_map: GameMap) -> list[Entity]
     """Items at this place that regenerating it would not bring back, as copies placed where they are.
 
     These are the items on the floor that it was not generated with, and what
-    its creatures hold that must outlast them. The live map is not touched.
+    its creatures hold that must outlast them. What is adrift in space is lost,
+    unless the run needs it. The live map is not touched.
     """
     generated = {id(e) for e in pristine}
     left: list[Entity] = []
     for entity in game_map.entities:
-        if entity.item is not None and id(entity) not in generated:
-            left.append(copy.copy(entity))
+        if entity.item is not None:
+            if id(entity) not in generated and (not entity.drifting or is_mission_item(entity)):
+                left.append(copy.copy(entity))
         elif entity.ai is not None:
             for item in items_outlasting(entity):
                 held = copy.copy(item)

@@ -88,11 +88,14 @@ class KeyRouter:
     A key held down while the screen changes was held for the one before. It
     does nothing on the next until it is pressed afresh, or walking up to the
     helm would steer the ship and answering a question would walk the player off.
+
+    A key that acts when let go of does so with the modifiers it was pressed
+    with, so that Shift+Q works whichever of the two comes up first.
     """
 
     def __init__(self) -> None:
         self._shortcuts: set[int] = set()
-        self._held: set[int] = set()  # pressed on their own, and not let go of yet
+        self._held: dict[int, int] = {}  # pressed on their own and not let go of yet, with their modifiers
         self._stale: set[int] = set()  # held since an earlier screen
         self._screen: Any = None
 
@@ -105,20 +108,21 @@ class KeyRouter:
             self._stale = set(self._held)
         if not pressed:
             ours = event.sym in self._held
-            self._held.discard(event.sym)
+            if ours:
+                event.mod |= self._held.pop(event.sym)
             self._shortcuts.discard(event.sym)
             self._stale.discard(event.sym)
             return ours and not is_move_key(event.sym)
         if event.mod & (tcod.event.Modifier.CTRL | tcod.event.Modifier.ALT | tcod.event.Modifier.GUI):
             self._shortcuts.add(event.sym)
-            self._held.discard(event.sym)
+            self._held.pop(event.sym, None)
             return False
         if event.sym in self._shortcuts | self._stale and getattr(event, "repeat", False):
             return False  # still the same press
         # The release may never have come: a shortcut can take the focus away.
         self._shortcuts.discard(event.sym)
         self._stale.discard(event.sym)
-        self._held.add(event.sym)
+        self._held[event.sym] = event.mod
         return is_move_key(event.sym)
 
 

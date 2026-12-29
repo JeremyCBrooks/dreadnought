@@ -10,7 +10,14 @@ from data.enemies import COMMUNITIES, MISCHIEF, enemy_by_name
 from data.names import WRECK_LOC_TYPE
 from game.entity import Entity, Fighter
 from game.factories import build_enemy, build_item_entity
-from game.shipboard import adopt_companions, life_between_jumps, settle_ship_life, take_on_stowaways, welcome_aboard
+from game.shipboard import (
+    adopt_companions,
+    life_between_jumps,
+    next_stowaway,
+    settle_ship_life,
+    take_on_stowaway,
+    welcome_aboard,
+)
 from tests.conftest import enter_ship, new_game
 
 
@@ -74,23 +81,23 @@ class TestStowawayData:
 class TestTakingOnStowaways:
     def test_vermin_can_slip_aboard(self):
         engine, _ = _game()
-        take_on_stowaways(engine, _mission_map(engine, "Rat"), _Always(0.0))
+        take_on_stowaway(engine, next_stowaway(_mission_map(engine, "Rat"), _Always(0.0)))
         assert engine.ship.stowaways == ["Rat"]
         assert "cargo hold" in _messages(engine)
 
     def test_lucky_rolls_keep_them_off(self):
         engine, _ = _game()
-        take_on_stowaways(engine, _mission_map(engine, "Rat"), _Always(0.99))
+        take_on_stowaway(engine, next_stowaway(_mission_map(engine, "Rat"), _Always(0.99)))
         assert engine.ship.stowaways == []
 
     def test_only_vermin_stow_away(self):
         engine, _ = _game()
-        take_on_stowaways(engine, _mission_map(engine, "Pirate", "Glowmoth"), _Always(0.0))
+        take_on_stowaway(engine, next_stowaway(_mission_map(engine, "Pirate", "Glowmoth"), _Always(0.0)))
         assert engine.ship.stowaways == []
 
     def test_one_stowaway_per_trip_at_most(self):
         engine, _ = _game()
-        take_on_stowaways(engine, _mission_map(engine, "Rat", "Rat", "Hull Mite"), _Always(0.0))
+        take_on_stowaway(engine, next_stowaway(_mission_map(engine, "Rat", "Rat", "Hull Mite"), _Always(0.0)))
         assert len(engine.ship.stowaways) == 1
 
 
