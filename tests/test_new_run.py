@@ -96,9 +96,13 @@ def _frames(engine, *events) -> list[dict]:
     return frames
 
 
+def _tap(sym) -> tuple[WebKeyEvent, WebKeyEvent]:
+    return WebKeyEvent(sym=sym, type="keydown"), WebKeyEvent(sym=sym, type="keyup")
+
+
 def test_the_browser_is_told_the_seed_of_a_run_started_from_the_title_screen():
     engine = _finished_run(on_server=True)
-    seeds = [frame["seed"] for frame in _frames(engine, WebKeyEvent(sym=RETURN, type="keyup")) if "seed" in frame]
+    seeds = [frame["seed"] for frame in _frames(engine, *_tap(RETURN)) if "seed" in frame]
     assert seeds == [engine.galaxy.seed]
 
 
@@ -107,7 +111,7 @@ def test_the_browser_is_told_when_there_is_no_run_to_show_a_seed_for():
     over = GameOverState(cause="Eaten")
     engine.push_state(over)
     over._fade_start = 0.0
-    seeds = [frame["seed"] for frame in _frames(engine, WebKeyEvent(sym=RETURN, type="keyup")) if "seed" in frame]
+    seeds = [frame["seed"] for frame in _frames(engine, *_tap(RETURN)) if "seed" in frame]
     assert seeds == [1, None]
 
 

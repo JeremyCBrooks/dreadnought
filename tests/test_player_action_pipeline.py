@@ -12,6 +12,7 @@ from tests.conftest import (
     make_scanner,
     make_weapon,
     new_game,
+    rush_of_air,
 )
 
 K = tcod.event.KeySym
@@ -119,8 +120,7 @@ def test_ground_text_refreshes_when_the_world_turn_moves_the_player():
     engine.game_map.entities.append(medkit)
     engine.game_map.invalidate_entity_index()
     # Waiting does not move the player; the decompression pull in the world turn does.
-    engine.game_map.pull_directions = {(player.x, player.y): (dx, dy)}
-    player.decompression_moves = 1
+    rush_of_air(engine, (dx, dy), moves=1)
 
     state.ev_key(engine, FakeEvent(K.PERIOD))
 

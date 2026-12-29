@@ -75,6 +75,7 @@ def lose_to_space(engine: Engine, entity: Entity) -> None:
 def _process_decompression(engine: Engine) -> None:
     """Start any pending decompression, pull tagged entities, and clear those it crushed."""
     game_map = engine.game_map
+    game_map.recalculate_hazards()
     pending = game_map.pending_decompression
     if pending:
         game_map.pull_directions = trigger_decompression(engine, pending["breach_sources"], pending["newly_exposed"])
@@ -83,6 +84,8 @@ def _process_decompression(engine: Engine) -> None:
     pull_dirs = game_map.pull_directions
     if pull_dirs:
         for entity in list(game_map.entities):
+            if entity.decompression_moves > 0 and "vacuum" not in game_map.get_hazards_at(entity.x, entity.y):
+                entity.decompression_moves = 0  # the hole was sealed, or a door shut: there is air here again
             if entity.decompression_moves > 0:
                 if entity is engine.player:
                     hurt = partial(hurt_player, engine, cause=_DECOMPRESSED)

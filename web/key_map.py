@@ -12,6 +12,7 @@ class WebKeyEvent:
     sym: int
     mod: int = 0
     type: str = "keydown"
+    repeat: bool = False  # sent again because the key is still held
 
 
 def mod_flags(*, shift: bool, ctrl: bool, alt: bool, meta: bool = False) -> int:

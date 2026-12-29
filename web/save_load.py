@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 14
+SAVE_VERSION = 15
 
 
 class OutdatedSaveError(Exception):
@@ -219,6 +219,7 @@ def _interdiction_to_dict(interdiction) -> dict | None:
         "pirate_entities": [_entity_to_dict(p) for p in alive_pirates],
         "tile_changes": [list(change) for change in interdiction.tile_changes()],
         "consumed_overlay": interdiction.consumed_overlay_indices(),
+        "scanned_overlay": interdiction.scanned_overlay_indices(),
     }
 
 
@@ -240,6 +241,7 @@ def _interdiction_from_dict(d: dict | None):
     interdiction.pirate_entities = [_entity_from_dict(p) for p in d["pirate_entities"]]
     interdiction.saved_tile_changes = [tuple(change) for change in d["tile_changes"]]
     interdiction.saved_consumed_overlay = list(d["consumed_overlay"])
+    interdiction.saved_scanned_overlay = list(d["scanned_overlay"])
     interdiction.saved_docked = d["docked"]
     return interdiction
 

@@ -80,26 +80,33 @@ class KeyRouter:
     """Picks the key events the game acts on: move keys when pressed, so they repeat, and all others when released.
 
     A key pressed with Ctrl, Alt or the system key held is a shortcut meant
-    for the browser or the window, and so is its release, whichever of the
-    two keys the player lets go of first.
+    for the browser or the window, and so are its repeats and its release,
+    whichever of the two keys the player lets go of first. A release counts
+    only if its press did: with a modifier held, a browser may report the
+    press as some other character, or not at all.
     """
 
     def __init__(self) -> None:
         self._shortcuts: set[int] = set()
+        self._held: set[int] = set()  # pressed on their own, and not let go of yet
 
     def accepts(self, event: Any, *, pressed: bool) -> bool:
         import tcod.event
 
         if not pressed:
-            if event.sym in self._shortcuts:
-                self._shortcuts.remove(event.sym)
-                return False
-            return not is_move_key(event.sym)
+            ours = event.sym in self._held
+            self._held.discard(event.sym)
+            self._shortcuts.discard(event.sym)
+            return ours and not is_move_key(event.sym)
         if event.mod & (tcod.event.Modifier.CTRL | tcod.event.Modifier.ALT | tcod.event.Modifier.GUI):
             self._shortcuts.add(event.sym)
+            self._held.discard(event.sym)
             return False
+        if event.sym in self._shortcuts and getattr(event, "repeat", False):
+            return False  # still the same press
         # The release may never have come: a shortcut can take the focus away.
         self._shortcuts.discard(event.sym)
+        self._held.add(event.sym)
         return is_move_key(event.sym)
 
 

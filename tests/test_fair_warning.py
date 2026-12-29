@@ -14,7 +14,7 @@ from game.factories import build_enemy
 from game.loadout import Loadout
 from game.suit import EVA_SUIT, HAZARD_SUIT
 from game.turn import advance_turn
-from tests.conftest import FakeEvent, make_engine, make_weapon, new_game, render_collecting
+from tests.conftest import FakeEvent, make_engine, make_weapon, new_game, render_collecting, rush_of_air
 from ui.briefing_state import BriefingState
 from ui.caution_state import CautionState
 from world import tile_types
@@ -219,8 +219,7 @@ class TestHoldingOn:
 
     def test_being_slammed_never_takes_more_than_its_limit(self):
         engine = _corridor()
-        engine.player.decompression_moves, engine.player.decompression_direction = 10, (0, 1)
-        engine.game_map.pull_directions = {(5, 2): (0, 1)}
+        rush_of_air(engine, (0, 1), moves=10)
         engine.game_map.tiles[4, 2] = tile_types.wall
         advance_turn(engine)
         assert engine.player.fighter.hp == 10 - MAX_SLAM_DAMAGE

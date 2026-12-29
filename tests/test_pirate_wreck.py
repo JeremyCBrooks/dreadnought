@@ -326,3 +326,50 @@ class TestWreckRecord:
         rebuilt, _, _ = build_wreck_map(WreckRecord(record.ship_seed, record.tile_changes, record.consumed_furnishings))
         assert np.array_equal(rebuilt.tiles["tile_id"], game_map.tiles["tile_id"])
         assert len(rebuilt.entities) == len(game_map.entities)
+
+
+class TestScannedAboardTheCraft:
+    """A trap the player's scanner has found stays found, whatever becomes of the ship it is on."""
+
+    def _scan_one(self, engine):
+        """The index of a pirate furnishing, now scanned."""
+        overlay = current_interdiction(engine).pirate_entities_overlay
+        index = next(i for i, e in enumerate(overlay) if e.fighter is None and e.interactable)
+        overlay[index].interactable["scanned"] = True
+        return index
+
+    def test_it_is_remembered_on_the_wreck(self):
+        engine, strategic = _boarded_game()
+        enter_ship(engine)
+        index = self._scan_one(engine)
+        _kill_pirates(engine)
+        engine.pop_state()
+        _jump(engine, strategic)
+        (wreck,) = [loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.wreck]
+        assert wreck.wreck.scanned_furnishings == [index]
+
+    def test_it_is_remembered_by_a_save_made_while_docked(self):
+        from web.save_load import _interdiction_from_dict, _interdiction_to_dict
+
+        engine, _ = _boarded_game()
+        enter_ship(engine)
+        index = self._scan_one(engine)
+        engine.pop_state()
+        loaded = _interdiction_from_dict(_interdiction_to_dict(current_interdiction(engine)))
+        assert loaded.scanned_overlay_indices() == [index]
+        # And again by one made before anybody has gone back aboard.
+        assert _interdiction_from_dict(_interdiction_to_dict(loaded)).scanned_overlay_indices() == [index]
+
+    def test_a_reload_puts_the_marks_back_on_the_furnishings(self):
+        from engine.game_state import Engine
+        from web.save_load import dict_to_engine, engine_to_dict
+
+        engine, _ = _boarded_game()
+        enter_ship(engine)
+        index = self._scan_one(engine)
+        engine.pop_state()
+        loaded = Engine()
+        dict_to_engine(engine_to_dict(engine), loaded)
+        enter_ship(loaded)
+        overlay = current_interdiction(loaded).pirate_entities_overlay
+        assert [i for i, e in enumerate(overlay) if (e.interactable or {}).get("scanned")] == [index]

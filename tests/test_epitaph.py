@@ -20,7 +20,7 @@ from game.helpers import with_article
 from game.new_run import start_run
 from game.suit import EVA_SUIT, HAZARD_SUIT
 from game.turn import advance_turn
-from tests.conftest import make_creature, make_engine, make_weapon
+from tests.conftest import make_creature, make_engine, make_weapon, rush_of_air
 from world import tile_types
 
 
@@ -148,9 +148,8 @@ class TestSpace:
 
     def test_decompression(self):
         engine = _dying()
-        engine.game_map.pull_directions = {(5, 5): (1, 0)}
         engine.game_map.tiles[6, 5] = engine.game_map.tiles[5, 4] = engine.game_map.tiles[5, 6] = tile_types.wall
-        engine.player.decompression_moves, engine.player.decompression_direction = 5, (1, 0)
+        rush_of_air(engine, (1, 0), moves=5)
         assert advance_turn(engine) == "Crushed by explosive decompression."
 
 

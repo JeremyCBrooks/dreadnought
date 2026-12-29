@@ -230,6 +230,7 @@ function sendKey(type, e) {
     ctrl: e.ctrlKey,
     alt: e.altKey,
     meta: e.metaKey,
+    repeat: e.repeat, // still held from an earlier press
   }));
 }
 

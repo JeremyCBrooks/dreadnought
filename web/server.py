@@ -221,6 +221,7 @@ async def game_session(ws: WebSocket) -> None:
                         meta=msg.get("meta", False),
                     ),
                     type=msg.get("type", "keydown"),
+                    repeat=bool(msg.get("repeat", False)),
                 )
                 await input_queue.put(event)
         finally:

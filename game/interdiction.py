@@ -70,6 +70,8 @@ class Interdiction:
     # Indices into pirate_entities_overlay of furnishings the player already
     # searched, loaded from a save and awaiting rebuild_composite.
     saved_consumed_overlay: list[int] = field(default_factory=list)
+    # The same for the furnishings the player has scanned, whose traps they can avoid.
+    saved_scanned_overlay: list[int] = field(default_factory=list)
     # Loaded from a save made while the craft was still docked with the player aboard.
     saved_docked: bool = False
     # Pirate-side entities and light_sources that were appended to the shared
@@ -104,6 +106,14 @@ class Interdiction:
         from game.helpers import missing_entity_indices
 
         return missing_entity_indices(self.pirate_entities_overlay, self.composite_map)
+
+    def scanned_overlay_indices(self) -> list[int]:
+        """Indices of pirate-ship furnishings the player has scanned, numbered as in consumed_overlay_indices."""
+        if self.composite_map is None:
+            return list(self.saved_scanned_overlay)
+        from game.helpers import scanned_entity_indices
+
+        return scanned_entity_indices(self.pirate_entities_overlay)
 
     @property
     def docked(self) -> bool:
@@ -342,14 +352,16 @@ def rebuild_composite(interdiction: Interdiction, ship) -> bool:
         return False
     _apply_layout(interdiction, layout, ship)
     _reapply_tile_changes(interdiction)
-    _reapply_consumed_overlay(interdiction)
+    _reapply_overlay(interdiction)
     return True
 
 
-def _reapply_consumed_overlay(interdiction: Interdiction) -> None:
-    """Take already-searched pirate furnishings back off a freshly rebuilt composite."""
-    from game.helpers import remove_entities_at_indices
+def _reapply_overlay(interdiction: Interdiction) -> None:
+    """Have the pirate furnishings of a freshly rebuilt composite as scanned and as searched as they were."""
+    from game.helpers import mark_scanned, remove_entities_at_indices
 
+    mark_scanned(interdiction.pirate_entities_overlay, interdiction.saved_scanned_overlay)
+    interdiction.saved_scanned_overlay = []
     remove_entities_at_indices(
         interdiction.pirate_entities_overlay, interdiction.saved_consumed_overlay, interdiction.composite_map
     )

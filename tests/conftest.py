@@ -227,6 +227,22 @@ class FakeEvent:
         self.mod = mod
 
 
+def rush_of_air(engine, way: tuple[int, int], *, moves: int) -> None:
+    """Have the air around the player rush out, dragging them *way* for up to *moves* tiles.
+
+    The hole is under their feet, so that it can be done in any room, and they have air of their own.
+    """
+    from game.suit import Suit
+
+    player, game_map = engine.player, engine.game_map
+    engine.suit = Suit("EVA", {"vacuum": 50})
+    game_map.hull_breaches.append((player.x, player.y))
+    game_map._vacuum_baseline_set = False  # it has begun already: nothing more is about to open
+    game_map.invalidate_hazards()
+    game_map.pull_directions = {(player.x, player.y): way}
+    player.decompression_moves, player.decompression_direction = moves, way
+
+
 def render_collecting(state, engine, width: int = 160, height: int = 50) -> list[tuple]:
     """Render *state* onto a stub console; return every print as (x, y, string, fg)."""
     import numpy as np

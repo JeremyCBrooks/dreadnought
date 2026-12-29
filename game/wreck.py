@@ -104,6 +104,7 @@ def leave_wreck(engine: Engine, interdiction: Interdiction) -> Location | None:
         ship_seed=interdiction.pirate_ship_seed,
         tile_changes=[(x - ox, y - oy, tile_id) for x, y, tile_id in interdiction.tile_changes()],
         consumed_furnishings=interdiction.consumed_overlay_indices(),
+        scanned_furnishings=interdiction.scanned_overlay_indices(),
     )
     # Building once keeps only the changes made to the pirate ship itself.
     game_map, _, _ = build_wreck_map(record)

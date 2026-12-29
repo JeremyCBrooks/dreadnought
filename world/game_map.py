@@ -181,14 +181,16 @@ class GameMap:
                 if self.pending_decompression is not None:
                     # Another room was opened before the turn could deal with it: both lose their air.
                     newly_exposed |= self.pending_decompression["newly_exposed"] & new_vacuum
-                if np.any(newly_exposed):
-                    self.pending_decompression = {
-                        "newly_exposed": newly_exposed,
-                        "breach_sources": vacuum_sources,
-                    }
+                # None if whatever was opened has been closed again before the turn could deal with it.
+                self.pending_decompression = (
+                    {"newly_exposed": newly_exposed, "breach_sources": vacuum_sources}
+                    if np.any(newly_exposed)
+                    else None
+                )
             self._vacuum_baseline_set = True
         else:
-            # No vacuum sources: clear any stale flood-fill overlay
+            # No vacuum sources: nothing rushes out any more, and any flood-fill overlay is stale
+            self.pending_decompression = None
             if "vacuum" in self.hazard_overlays:
                 self.hazard_overlays["vacuum"] = self._empty_bool_grid()
             self._vacuum_baseline_set = True
