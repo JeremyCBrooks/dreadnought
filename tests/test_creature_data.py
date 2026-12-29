@@ -9,6 +9,7 @@ from data.hazards import HAZARD_BY_TYPE
 from data.interactables import FLOOR_INTERACTABLES
 from data.items import ITEMS, NATURAL_WEAPONS, SCANNERS, natural_weapon_by_name
 from data.names import WRECK_LOC_TYPE
+from data.seals import STORIES
 from world.loc_profiles import PROFILES
 
 LOCATION_TYPES = tuple(PROFILES)
@@ -34,9 +35,10 @@ class TestEveryCreatureIsWellFormed:
     def test_temperament_is_known(self, creature):
         assert creature.temperament in TEMPERAMENTS
 
-    def test_belongs_to_some_community(self, creature):
+    def test_belongs_to_some_community_or_sealed_room(self, creature):
         members = {name for communities in COMMUNITIES.values() for c in communities for name in c.members}
-        assert creature.name in members, "a creature in no community never appears"
+        sealed_in = {name for story in STORIES for _, species in story.occupants for name in species}
+        assert creature.name in members | sealed_in, "a creature found in neither never appears"
 
     def test_spawn_settings_are_sane(self, creature):
         low, high = creature.group
@@ -85,7 +87,13 @@ class TestPeopleLookLikePeople:
         assert sum(abs(a - b) for a, b in zip(person.color, player.color, strict=True)) >= 150
 
     def test_only_people_share_the_player_s_glyph(self):
-        assert {c.name for c in ENEMIES if c.char == "@"} <= {"Colonist", "Rival Scavenger", "Hermit", "Trader"}
+        assert {c.name for c in ENEMIES if c.char == "@"} <= {
+            "Captive",
+            "Colonist",
+            "Hermit",
+            "Rival Scavenger",
+            "Trader",
+        }
 
 
 def test_no_creature_looks_like_a_light_or_reactor_core():

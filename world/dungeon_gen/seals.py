@@ -11,8 +11,19 @@ from dataclasses import dataclass
 import numpy as np
 
 from data.interactables import interactable_by_name
-from data.items import TRADE_VALUES
-from data.seals import DOOR_CLUES, PROBE_OBJECTS, PROBES, STORIES, TRACES, DoorClue, ProbeForm, Story, TraceForm
+from data.items import ITEMS, TRADE_VALUES, pick_item
+from data.seals import (
+    DOOR_CLUES,
+    GIFT_FROM_BEYOND,
+    PROBE_OBJECTS,
+    PROBES,
+    STORIES,
+    TRACES,
+    DoorClue,
+    ProbeForm,
+    Story,
+    TraceForm,
+)
 from game.entity import Entity
 from world import tile_types
 from world.dungeon_gen.rooms import Pos, RectRoom, _near_exit
@@ -53,6 +64,7 @@ class _Site:
     outside: Pos
     room: RectRoom
     inside: frozenset[Pos]
+    airless: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,6 +76,7 @@ class Seal:
     inside: frozenset[Pos]  # every tile that can only be reached through the door
     story: str  # a data.seals.Story
     occupant: str | None  # a species
+    gift: str | None  # what they give whoever lets them out, if they are the grateful kind
     door_clue: DoorClue
     trace: Trace
     probe: Probe
@@ -92,7 +105,8 @@ def place_seal(
     game_map.tiles[site.door] = tile_types.door_sealed
     _plate_windows(game_map, site, _reach(game_map, exit_pos, site.door), wall_tile)
     _move_prize(game_map, site, rng)
-    story = rng.choices(STORIES, weights=[s.weight for s in STORIES])[0]
+    likely = [s for s in STORIES if s.hostile or not site.airless]
+    story = rng.choices(likely, weights=[s.weight for s in likely])[0]
     species = story.species_at(depth)
     trace, probe = _leave_clues(game_map, site, story, exit_pos, rng)
     game_map.seal = Seal(
@@ -101,10 +115,16 @@ def place_seal(
         inside=site.inside,
         story=story.name,
         occupant=rng.choice(species) if species else None,
+        gift=None if story.hostile else _pick_gift(rng, depth),
         door_clue=rng.choice([clue for clue in DOOR_CLUES if story.name in clue.fits]),
         trace=trace,
         probe=probe,
     )
+
+
+def _pick_gift(rng: random.Random, depth: int) -> str:
+    """The name of something that is not found *depth* jumps from home, or barely."""
+    return pick_item(rng, depth + GIFT_FROM_BEYOND, [item for item in ITEMS if item.min_depth > 0]).name
 
 
 def _leave_clues(
@@ -197,7 +217,7 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
             continue  # another way out
         if airless[room_side[0]] and not airless[corridor[0]]:
             continue  # opening it would drag the player in
-        sites.append(_Site(door, corridor[0], shut_in[0], inside))
+        sites.append(_Site(door, corridor[0], shut_in[0], inside, bool(airless[room_side[0]])))
     return sites
 
 

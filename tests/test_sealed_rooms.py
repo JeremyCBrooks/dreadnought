@@ -11,7 +11,7 @@ import pytest
 import tcod.event
 
 from data.enemies import enemy_by_name
-from data.items import TRADE_VALUES
+from data.items import TRADE_VALUES, item_by_name
 from data.seals import (
     CAPTIVE,
     DOOR_CLUES,
@@ -26,8 +26,9 @@ from data.seals import (
 from engine.game_state import Engine
 from engine.message_log import MessageLog
 from game.actions import BumpAction, InvestigateAction, ScanAction, ToggleDoorAction
+from game.consumables import HULL_PATCH_RANGE, _breach_in_reach
 from game.entity import Entity, Fighter
-from game.helpers import is_diagonal_blocked, is_door_closed
+from game.helpers import chebyshev, is_diagonal_blocked, is_door_closed
 from game.turn import advance_turn
 from tests.conftest import FakeEvent, MockEngine, enter_ship, make_arena, make_creature, make_scanner, new_game
 from ui.caution_state import CautionState
@@ -589,7 +590,7 @@ def _look(engine, spot) -> str:
 
 def _aboard_with(source: str | None = None, story: str | None = None, *, room_air: bool = False):
     """Like _aboard_a_sealed_derelict, but with a particular thing to investigate or story behind the door."""
-    for i in range(400):
+    for i in range(80):
         engine, _ = _shared_game()
         location = Location(f"Hulk {i}", "derelict", environment={"vacuum": 1})
         engine.galaxy.systems[engine.galaxy.home_system].locations.append(location)
@@ -784,6 +785,7 @@ class TestScanning:
         ("story", "basic", "full"),
         [
             (QUARANTINE, "something in", "something alive"),
+            (CAPTIVE, "something in", "something alive"),
             (MALFUNCTION, "something in", "something moving"),
             (HOARD, "nothing in", "nothing in"),
         ],
@@ -879,7 +881,7 @@ class TestTheOccupant:
 
     def test_the_warning_gives_nothing_away(self):
         warnings = set()
-        for story in (QUARANTINE, MALFUNCTION, HOARD):
+        for story in (QUARANTINE, MALFUNCTION, CAPTIVE, HOARD):
             engine, _ = _aboard_with(story=story, room_air=True)
             engine.game_map.open_hull_breach(*_a_hull_tile_near(engine))
             engine.game_map.recalculate_hazards()
@@ -902,3 +904,180 @@ def _a_hull_tile_near(engine) -> tuple[int, int]:
         for x, y in hull_breach_candidates(game_map, game_map.hull_tile)
         if any((x + dx, y + dy) in corridor for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
     )
+
+
+# ---------------------------------------------------------------------------
+# The captive
+# ---------------------------------------------------------------------------
+
+
+def _let_the_air_out(engine) -> None:
+    engine.game_map.open_hull_breach(*_a_hull_tile_near(engine))
+    engine.game_map.recalculate_hazards()
+
+
+def _patch_everything(engine) -> None:
+    """Seal every breach that is not in the sealed room itself, as Hull Patches would."""
+    game_map = engine.game_map
+    for breach in list(game_map.hull_breaches):
+        game_map.seal_hull_breach(*breach, game_map.hull_tile)
+    game_map.recalculate_hazards()
+
+
+def _breathe(engine, turns: int) -> None:
+    """Let the air do its work, with nobody taking a step."""
+    from game.environment import apply_environment_tick_entity
+    from game.turn import _process_decompression
+
+    for _ in range(turns):
+        _process_decompression(engine)
+        for creature in [e for e in engine.game_map.entities if e.ai]:
+            apply_environment_tick_entity(engine, creature)
+
+
+def _freed(*, patched: bool = True):
+    """(engine, location name, captive) just after the bolt was drawn, with or without air in the corridor."""
+    engine, name = _aboard_with(story=CAPTIVE)
+    if patched:
+        _patch_everything(engine)
+    else:
+        _let_the_air_out(engine)
+    _open_up(engine)
+    return engine, name, next((e for e in engine.game_map.entities if e.name == "Captive"), None)
+
+
+def _beside(engine, creature) -> tuple[int, int]:
+    """Stand the player next to *creature*. Returns the way to it."""
+    dx, dy = next(
+        (dx, dy)
+        for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
+        if engine.game_map.is_walkable(creature.x - dx, creature.y - dy)
+    )
+    engine.player.x, engine.player.y = creature.x - dx, creature.y - dy
+    engine.game_map.invalidate_entity_index()
+    return dx, dy
+
+
+class TestTheCaptive:
+    def test_they_are_only_shut_in_where_they_can_breathe(self):
+        found = 0
+        for seed, game_map, _, exit_pos in _sealed_derelicts():
+            if game_map.seal.story == CAPTIVE:
+                found += 1
+                airless = game_map.airless_tiles()
+                assert not any(airless[tile] for tile in game_map.seal.inside if game_map.is_walkable(*tile)), seed
+        assert found >= 4
+
+    def test_one_hull_patch_is_enough_to_save_them(self):
+        """Whoever works out that somebody is in there must be able to do something about it."""
+        charges = item_by_name("Hull Patch").value
+        for seed, game_map, _, exit_pos in _sealed_derelicts():
+            if game_map.seal.story != CAPTIVE:
+                continue
+            reach = _reach(game_map, exit_pos)
+            x, y = game_map.seal.door
+            outside = next(t for t in ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)) if t in reach)
+            in_reach = {_breach_in_reach(game_map, Entity(x=tx, y=ty), HULL_PATCH_RANGE) for tx, ty in reach} - {None}
+            used = 0
+            for breach in sorted(in_reach, key=lambda b: chebyshev(*b, *outside)):
+                if not game_map.airless_tiles()[outside]:
+                    break
+                game_map.seal_hull_breach(*breach, game_map.hull_tile)
+                game_map.recalculate_hazards()
+                used += 1
+            assert not game_map.airless_tiles()[outside] and used <= charges, f"seed {seed}: {used} patches"
+
+    def test_it_is_always_a_person(self):
+        """A cat does not knock three times, and a clue never lies."""
+        assert {s for depth in range(7) for s in STORY_BY_NAME[CAPTIVE].species_at(depth)} == {"Captive"}
+
+    def test_they_mean_no_harm(self):
+        captive = enemy_by_name("Captive")
+        assert captive.temperament == "docile" and captive.organic and not captive.loot_table
+
+    def test_they_live_if_the_corridor_has_air(self):
+        engine, _, captive = _freed()
+        _breathe(engine, 20)
+        assert captive in engine.game_map.entities
+        assert captive.fighter.hp == captive.fighter.max_hp
+
+    def test_they_suffocate_if_the_room_is_vented(self):
+        engine, _, captive = _freed(patched=False)
+        _breathe(engine, 10)
+        assert captive is None or captive not in engine.game_map.entities
+        assert not [e for e in engine.game_map.entities if e.name == "Captive"]
+
+    def test_the_log_does_not_call_them_a_threat(self):
+        engine, _, _ = _freed()
+        assert "Someone is in there" in _log(engine)
+        assert "Something moves" not in _log(engine)
+
+    def test_they_reward_whoever_lets_them_out_once(self):
+        from game.actions import InteractAction
+
+        engine, _, captive = _freed()
+        gift = engine.game_map.seal.gift
+        engine.player.inventory.clear()
+        step = _beside(engine, captive)
+        assert InteractAction(*step).perform(engine, engine.player) == 1
+        assert [i.name for i in engine.player.inventory] == [gift]
+        InteractAction(*step).perform(engine, engine.player)
+        assert [i.name for i in engine.player.inventory] == [gift]
+
+    def test_a_full_pack_can_be_emptied_first(self):
+        from game.actions import InteractAction
+
+        engine, _, captive = _freed()
+        engine.player.max_inventory = 0
+        engine.player.inventory.clear()
+        step = _beside(engine, captive)
+        assert InteractAction(*step).perform(engine, engine.player) == 0
+        engine.player.max_inventory = 10
+        assert InteractAction(*step).perform(engine, engine.player) == 1
+        assert [i.name for i in engine.player.inventory] == [engine.game_map.seal.gift]
+
+    def test_the_dead_give_nothing(self):
+        engine, _, _ = _freed(patched=False)
+        before = Counter(e.name for e in engine.game_map.entities if e.item)
+        _breathe(engine, 10)
+        after = Counter(e.name for e in engine.game_map.entities if e.item)
+        assert not after - before
+
+    def test_the_gift_is_from_further_out(self):
+        for depth in (0, 2, 4):
+            for seed, game_map, _, _ in _sealed_derelicts(depth=depth):
+                gift = game_map.seal.gift
+                assert (gift is not None) == (game_map.seal.story == CAPTIVE), f"seed {seed}"
+                if gift is not None:
+                    assert 0 < item_by_name(gift).min_depth <= depth + 2
+
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_left_unthanked_they_are_still_there(self, reloaded):
+        engine, name, _ = _freed()
+        gift = engine.game_map.seal.gift
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        location = next(loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.name == name)
+        engine.push_state(TacticalState(location=location, depth=2))
+        assert [e.name for e in _occupants(engine)] == ["Captive"]
+        assert engine.game_map.seal.gift == gift
+
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_once_thanked_they_move_on(self, reloaded):
+        from game.actions import InteractAction
+
+        engine, name, captive = _freed()
+        engine.player.inventory.clear()
+        InteractAction(*_beside(engine, captive)).perform(engine, engine.player)
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        location = next(loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.name == name)
+        engine.push_state(TacticalState(location=location, depth=2))
+        assert not [e for e in engine.game_map.entities if e.name == "Captive"]
+
+    def test_they_live_nowhere_else(self):
+        from data.enemies import COMMUNITIES
+
+        assert not [c.name for places in COMMUNITIES.values() for c in places if "Captive" in c.members]

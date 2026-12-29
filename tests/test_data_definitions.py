@@ -16,7 +16,7 @@ from data.items import ITEMS, SCANNERS, build_item_data, item_by_name, loot_entr
 class TestLoadCategories:
     def test_enemies_returns_list(self):
         assert isinstance(ENEMIES, list)
-        assert len(ENEMIES) == 36
+        assert len(ENEMIES) == 37
 
     def test_items_returns_list(self):
         assert isinstance(ITEMS, list)

@@ -279,10 +279,17 @@ def _trade(engine: Engine, trader: Entity) -> int:
     return 0
 
 
+def _reward(engine: Engine, captive: Entity) -> int:
+    from game.seals import reward_rescuer
+
+    return reward_rescuer(engine, captive)
+
+
 _SERVICES: dict[str, Callable[[Engine, Entity], int]] = {
     "heal": _heal,
     "nav_hint": _nav_hint,
     "trade": _trade,
+    "reward": _reward,
 }
 
 

@@ -134,7 +134,7 @@ def _can_be_dragged(entity: Entity) -> bool:
     if entity.fighter is None:
         return entity.item is not None
     config = entity.ai_config or {}
-    return not is_disguised(entity) and config.get("move_speed") != 0 and not config.get("sealed_in")
+    return not is_disguised(entity) and config.get("move_speed") != 0 and not config.get("braced")
 
 
 def trigger_decompression(

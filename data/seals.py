@@ -24,10 +24,12 @@ class Story:
     """Why a room is sealed, and who is in it."""
 
     name: str
-    weight: int  # how often, next to the others; 0 for a story that is not told yet
+    weight: int  # how often, next to the others
     reading: str  # ALIVE, MOVING or NOTHING
     # (fewest jumps from home, species found from there on): the deepest entry reached applies.
     occupants: tuple[tuple[int, tuple[str, ...]], ...] = ()
+    hostile: bool = True  # whether they are a danger; if not, they need air, and are grateful
+    greeting: str = "Something moves in there!"  # logged when the door opens on them
 
     def species_at(self, depth: int) -> tuple[str, ...]:
         """Who may be in there *depth* jumps from home."""
@@ -56,9 +58,20 @@ STORIES: tuple[Story, ...] = (
             (2, ("Warden", "Arc Wraith", "Demolition Drone")),
         ),
     ),
-    Story(CAPTIVE, weight=0, reading=ALIVE),
+    # Always a person: a cat doesn't knock three times, and no clue may lie.
+    Story(
+        CAPTIVE,
+        weight=25,
+        reading=ALIVE,
+        occupants=((0, ("Captive",)),),
+        hostile=False,
+        greeting="Someone is in there, shielding their eyes from the light.",
+    ),
     Story(HOARD, weight=25, reading=NOTHING),
 )
+
+# A captive's thanks is something found this many jumps further out than they were.
+GIFT_FROM_BEYOND = 2
 
 STORY_BY_NAME: dict[str, Story] = {s.name: s for s in STORIES}
 

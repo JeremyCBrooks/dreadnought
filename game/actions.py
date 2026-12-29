@@ -536,10 +536,10 @@ class ToggleDoorAction(Action):
             engine.game_map.tiles[tx, ty] = tile_types.door_open
             engine.game_map.invalidate_hazards()
             if sealed:
-                from game.seals import occupy, warn_of_occupant
+                from game.seals import announce_occupant, occupy
 
                 engine.message_log.add_message("You draw the bolt, and the door swings open.", NEUTRAL)
-                warn_of_occupant(engine, occupy(engine.game_map, engine.rng("sealed room")))
+                announce_occupant(engine, occupy(engine.game_map, engine.rng("sealed room")))
             else:
                 engine.message_log.add_message("You open the door.", NEUTRAL)
             return 1

@@ -156,17 +156,45 @@ def occupy(game_map: GameMap, rng: random.Random) -> Entity | None:
     free = [t for t in sorted(seal.inside) if game_map.is_walkable(*t) and not game_map.get_blocking_entity(*t)]
     if not free:
         return None
-    occupant = build_enemy(enemy_by_name(seal.occupant), *max(free, key=lambda t: chebyshev(*t, *seal.door)), rng)
+    # Clear of the furnishings if possible: interacting with somebody standing on a crate would open the crate.
+    taken = {(e.x, e.y) for e in game_map.entities}
+    spot = max(free, key=lambda t: (t not in taken, chebyshev(*t, *seal.door)))
+    occupant = build_enemy(enemy_by_name(seal.occupant), *spot, rng)
     occupant.ai_state = "wandering"
-    # It has lasted this long in there: neither the vacuum nor the rush of air gets rid of it.
     occupant.ai_config["sealed_in"] = True
-    make_immune(occupant, "vacuum")
+    if STORY_BY_NAME[seal.story].hostile:
+        # It has lasted this long in there: neither the vacuum nor the rush of air gets rid of it.
+        occupant.ai_config["braced"] = True
+        make_immune(occupant, "vacuum")
     game_map.entities.append(occupant)
     game_map.invalidate_entity_index()
     return occupant
 
 
-def warn_of_occupant(engine: Engine, occupant: Entity | None) -> None:
+def announce_occupant(engine: Engine, occupant: Entity | None) -> None:
     """Say so if there was somebody behind the door that has just opened."""
     if occupant is not None:
-        engine.message_log.add_message("Something moves in there!", WARNING)
+        story = STORY_BY_NAME[engine.game_map.seal.story]
+        engine.message_log.add_message(story.greeting, WARNING if story.hostile else INTERACT_LOOT)
+
+
+def reward_rescuer(engine: Engine, captive: Entity) -> int:
+    """Take what somebody let out of a sealed room gives in thanks. Returns the turns it took."""
+    from data.items import item_by_name
+    from game.factories import build_item_entity
+
+    player, seal = engine.player, engine.game_map.seal
+    if seal is None or seal.gift is None:
+        return 0
+    if not player.can_carry():
+        engine.message_log.add_message("They hold something out to you, but your pack is full.", WARNING)
+        return 0
+    player.inventory.append(build_item_entity(item_by_name(seal.gift), player.x, player.y))
+    engine.message_log.add_message(
+        f'"I thought nobody was coming. Here: I kept this hidden from them." You are given: {seal.gift}.', INTERACT_LOOT
+    )
+    # They have no more business with the player, and will find their own way off.
+    captive.interactable = None
+    for key in ("service", "sealed_in"):
+        captive.ai_config.pop(key, None)
+    return 1

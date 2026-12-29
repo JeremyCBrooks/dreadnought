@@ -87,7 +87,7 @@ class DeathEffect:
 class Service:
     """Something a creature does for the player who interacts with it (see game.creatures)."""
 
-    kind: str  # "heal", "nav_hint" or "trade"
+    kind: str  # "heal", "nav_hint", "trade" or "reward"
     uses: int | None = None  # how many times, or None for as often as asked
     strength: int = 0  # e.g. HP restored per heal
 
@@ -919,6 +919,22 @@ ENEMIES: list[EnemyDef] = [
         spawn_weight=3,
         service=Service(kind="trade"),
         stock=("Med-kit", "Repair Kit", "O2 Canister", "Hull Patch", "Low-power Blaster", "Advanced Scanner"),
+    ),
+    # Only ever found in a sealed room (see data.seals), and with no air of their own.
+    EnemyDef(
+        char="@",
+        color=(255, 170, 120),
+        name="Captive",
+        max_per_place=1,
+        hp=4,
+        defense=0,
+        power=0,
+        organic=True,
+        gore_color=_ORGANIC_RED,
+        description="Someone who was locked in and left behind. They have been waiting for that door to open.",
+        temperament="docile",
+        move_speed=3,
+        service=Service(kind="reward"),
     ),
 ]
 

@@ -346,6 +346,6 @@ class TestRivalScavenger:
 def test_only_people_share_the_player_s_glyph():
     from data.enemies import ENEMIES
 
-    people = {"Colonist", "Rival Scavenger", "Hermit", "Trader"}
+    people = {"Captive", "Colonist", "Rival Scavenger", "Hermit", "Trader"}
     assert {c.name for c in ENEMIES if c.char == "@"} <= people
     assert np  # numpy kept for render assertions above

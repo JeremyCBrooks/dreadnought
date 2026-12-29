@@ -1,7 +1,6 @@
 # Sealed rooms: first version
 
-Status: steps 1 to 3 of the build order are built. Captives (step 4) are not, so for now a door that shows
-something wants out always means a machine.
+Status: steps 1 to 4 of the build order are built. The playtest (step 5) is next.
 
 Some derelicts have a side room bolted shut from the corridor side. No key is needed. The player has to
 work out why somebody shut it, then decide whether to open it, prepare first, or walk away.
@@ -54,7 +53,7 @@ Drawing the bolt opens the door in one turn. From then on it is an ordinary door
 |---|---|---|
 | Quarantine | Something living and hostile | 30% |
 | Malfunction | A hostile machine | 20% |
-| Captive | A person or a ship's cat, both harmless | 25% |
+| Captive | A person, harmless | 25% |
 | Hoard | Nobody | 25% |
 
 The prize is the same in all four. Occupants by distance from home:
@@ -63,8 +62,9 @@ The prize is the same in all four. Occupants by distance from home:
   or Shade from depth 2.
 - **Malfunction:** Bot or Security Drone; Security or Demolition Drone from depth 1; Warden, Arc Wraith or
   Demolition Drone from depth 2.
-- **Captive:** only in rooms with air. A person gives one item from two jumps deeper, once, if they live.
-  A cat joins the crew as cats already do.
+- **Captive:** only in rooms with air. They give one item from up to two jumps deeper, once, if they live.
+  Never a ship's cat, as first planned: a cat does not knock three times or press a call button, and clues
+  never lie.
 
 ## 3. Clues
 
@@ -132,8 +132,9 @@ Of the rooms measured, about 80% hold air behind a door onto an airless corridor
 
 - **Hostile occupants never need air, and brace against the rush of it.** Otherwise the best play is always to
   open the door and wait: a slam costs up to 3 HP, and most of them have 3-5.
-- **Captives do.** A person has 4 HP and a cat 2, and vacuum costs 1 HP a turn. Saving them means
-  patching the corridor first, which takes 1-3 charges. A Hull Patch has 3.
+- **Captives do.** They have 4 HP, and vacuum costs 1 HP a turn. Saving them means patching the corridor
+  first, which takes 1-3 charges. A Hull Patch has 3. (Of 54 captives measured, 10 had air outside the door
+  already and none needed more than 3.)
 
 Before venting any sealed room the game asks, in the same words whatever is inside, so the prompt gives
 nothing away:
@@ -203,7 +204,7 @@ not settled gets its occupant back.
 3. Quarantine and Malfunction, with traces, look text, investigating and the scan. **Built** (`data/seals.py`,
    `game/seals.py`). Trading blows in the doorway costs 2-6 HP near home. From depth 2 a Warden wins such a
    fight, but is slow enough to run from.
-4. Captives, air and the prompt.
+4. Captives, air and the prompt. **Built**.
 5. Playtest.
 
 ## 8. Did it work?
