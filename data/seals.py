@@ -55,10 +55,10 @@ STORIES: tuple[Story, ...] = (
         occupants=(
             (0, ("Security Drone", "Bot")),
             (1, ("Security Drone", "Demolition Drone")),
-            (2, ("Warden", "Arc Wraith", "Demolition Drone")),
+            (2, ("Warden", "Security Drone", "Demolition Drone")),
         ),
     ),
-    # Always a person: a cat doesn't knock three times, and no clue may lie.
+    # Always a person: a cat doesn't strike a door three times, and no clue may lie.
     Story(
         CAPTIVE,
         weight=25,
@@ -92,8 +92,8 @@ DOOR_CLUES: tuple[DoorClue, ...] = (
     DoorClue("It was chained as well. Someone has cut the chain.", _KEPT_SHUT),
     DoorClue("Somebody began to weld the frame, and ran out of time halfway round.", _KEPT_SHUT),
     DoorClue("It is dented from within, every dent at the same height.", _WANTS_OUT),
-    DoorClue("It shakes: three knocks, a pause, three knocks.", _WANTS_OUT),
-    DoorClue("The call light beside it is on. Something in there keeps pressing the button.", _WANTS_OUT),
+    DoorClue("It shakes: three blows, a pause, three blows.", _WANTS_OUT),
+    DoorClue("The call light beside it goes on and off. Something in there keeps setting it off.", _WANTS_OUT),
 )
 
 
@@ -150,7 +150,7 @@ TRACES: tuple[TraceForm, ...] = (
         "~",
         (190, 130, 50),
         "Cables have been torn out of the wall beside a bolted door.",
-        "The power to that room was cut long ago. No machine in there is still running.",
+        "The charging lines to that room, cut long ago. No machine in there is still running.",
     ),
     TraceForm(
         MALFUNCTION,
@@ -158,7 +158,7 @@ TRACES: tuple[TraceForm, ...] = (
         "~-",
         (190, 130, 50),
         "A dead power line snakes along the deck from a bolted door.",
-        "The feed to that room, cut and dragged clear months ago. No machine in there is still running.",
+        "The charging line to that room, cut and dragged clear months ago. No machine in there is still running.",
     ),
     TraceForm(
         QUARANTINE,
@@ -181,7 +181,10 @@ TRACES: tuple[TraceForm, ...] = (
 
 @dataclass(frozen=True, slots=True)
 class ProbeForm:
-    """Something to spend time on near the door, or listening at it. What it tells fits every story but one."""
+    """Something to spend time on near the door, or listening at it. What it tells fits every story but one.
+
+    A scan can find it out too, from a distance: it must not say what the player did to learn it.
+    """
 
     rules_out: str
     source: Literal["body", "terminal", "listen"]
@@ -200,7 +203,7 @@ PROBES: tuple[ProbeForm, ...] = (
     ProbeForm(HOARD, "listen", "Something shifts its weight on the other side."),
     ProbeForm(CAPTIVE, "body", "Her crew list, every name on it crossed off. There was nobody left to lock up."),
     ProbeForm(CAPTIVE, "terminal", "The crew log accounts for everyone aboard. None of them is in that room."),
-    ProbeForm(CAPTIVE, "listen", "You rap on the door and call out. No voice answers."),
+    ProbeForm(CAPTIVE, "listen", "No voice in there, not even a whisper. Nobody calls for help."),
     ProbeForm(MALFUNCTION, "body", 'An engineer. The end of her checklist: "Nothing with a motor left in there."'),
     ProbeForm(MALFUNCTION, "terminal", "Every machine aboard is accounted for, and none of them is in that room."),
     ProbeForm(MALFUNCTION, "listen", "No hum, no servos, no fans. Whatever is in there, it is not a machine."),

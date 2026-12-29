@@ -92,9 +92,14 @@ def take_sides(game_map: GameMap, community: Community) -> None:
             creature.ai_config["rivals"] = list(ours)
 
 
-def _inherit_feud(young: Entity, parent: Entity) -> None:
+def _take_after(young: Entity, parent: Entity) -> None:
+    """Give *young* what *parent* has come by since it was built: its feud, and its ways of doing without air."""
     if parent.ai_config.get("rivals"):
         young.ai_config["rivals"] = list(parent.ai_config["rivals"])
+    if parent.ai_config.get("braced"):
+        young.ai_config["braced"] = True
+    if is_immune(parent, "vacuum"):
+        make_immune(young, "vacuum")
 
 
 def rivals_in_sight(engine: Engine, creature: Entity) -> list[Entity]:
@@ -368,7 +373,7 @@ def tend_brood(engine: Engine, mother: Entity) -> None:
     from game.factories import build_enemy
 
     young = build_enemy(enemy_by_name(brood["species"]), *spot, engine.rng(f"brood:{mother.x},{mother.y}"))
-    _inherit_feud(young, mother)
+    _take_after(young, mother)
     engine.game_map.entities.append(young)
     engine.game_map.invalidate_entity_index()
     start_hunting(engine, young)
@@ -397,7 +402,9 @@ def split(engine: Engine, creature: Entity) -> None:
         return
     offspring = build_enemy(defn, *spot, engine.rng(f"split:{creature.x},{creature.y}"))
     offspring.inventory = []
-    _inherit_feud(offspring, creature)
+    _take_after(offspring, creature)
+    if creature.ai_config.get("sealed_in"):
+        offspring.ai_config["sealed_in"] = True  # it is the occupant as much as the other half
     shed = creature.fighter.hp // 2
     creature.fighter.hp -= shed
     creature.fighter.max_hp = creature.fighter.hp

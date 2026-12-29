@@ -32,11 +32,13 @@ on its own first, so its effect is not confused with that of sealed rooms.
 
 ## 2. The sealed room
 
-**Which room.** A crew or cargo room that a single door cuts off from the exit. 89% of derelicts have
-one (62 of 70, at the size the game uses). Never the bridge or engine room, and never a room without air opening onto a corridor that has it.
+**Which room.** A crew or cargo room that a single door cuts off from the exit. 85% of derelicts have
+one (170 of 200, at the size the game uses). Never the bridge or engine room, and never a room with an airlock or
+a hole in its hull, so a sealed room always has air.
 
-**Windows.** Any window that looks into the room from inside the ship is plated over. Otherwise only
-70-78% of derelicts would qualify.
+**Windows.** Every window and gap in the plating around the room is covered, also those onto open space: a
+player can look out of one window and in through another. Otherwise the room is seen to look empty, whoever is
+in it.
 
 **The prize.** The three most valuable container items aboard (by `TRADE_VALUES`) are swapped into the
 room's containers. Nothing is added, so total loot does not grow. Across everything aboard, the best
@@ -60,10 +62,10 @@ The prize is the same in all four. Occupants by distance from home:
 
 - **Quarantine:** Vent Lurker or Feral Hound; Vent Lurker or Acid Slime from depth 1; Acid Slime, Brood Mother
   or Shade from depth 2.
-- **Malfunction:** Bot or Security Drone; Security or Demolition Drone from depth 1; Warden, Arc Wraith or
-  Demolition Drone from depth 2.
-- **Captive:** only in rooms with air. They give one item from up to two jumps deeper, once, if they live.
-  Never a ship's cat, as first planned: a cat does not knock three times or press a call button, and clues
+- **Malfunction:** Bot or Security Drone; Security or Demolition Drone from depth 1; Warden, Security
+  Drone or Demolition Drone from depth 2. Not an Arc Wraith: living current has nothing to hit a door with.
+- **Captive:** they give one item from up to two jumps deeper, once, if they live.
+  Never a ship's cat, as first planned: a cat does not strike a door three times or set off a call light, and clues
   never lie.
 
 ## 3. Clues
@@ -80,7 +82,8 @@ each step costs more.
 
 - **No hunting.** Every trace announces itself when seen. Nobody has to sweep the cursor over the floor.
 - **The door remembers.** `x` on the door lists every clue found so far.
-- **Investigating stops** if a hostile creature comes into view. The clue is not lost.
+- **Investigating stops** if a hostile creature comes into view, or before it would kill the player. The clue is
+  not lost.
 - **In view, a scan sees everything; through walls, only a little.** It does the work of `e` on each trace in
   view, listening at the door included. What it reports from inside the room depends on the scanner.
 
@@ -128,13 +131,14 @@ terminal entry. A test checks every form against the stories it claims to fit.
 
 ## 4. Air
 
-Of the rooms measured, about 80% hold air behind a door onto an airless corridor. Opening the door vents the room.
+Of the rooms measured, 88% (149 of 170) open onto an airless corridor. Opening the door vents the room.
 
 - **Hostile occupants never need air, and brace against the rush of it.** Otherwise the best play is always to
   open the door and wait: a slam costs up to 3 HP, and most of them have 3-5.
 - **Captives do.** They have 4 HP, and vacuum costs 1 HP a turn. Saving them means patching the corridor
   first, which takes 1-3 charges. A Hull Patch has 3. (Of 54 captives measured, 10 had air outside the door
   already and none needed more than 3.)
+- **A quiet ship may still hide something.** The briefing on a peaceful wreck speaks only of its corridors.
 
 Before venting any sealed room the game asks, in the same words whatever is inside, so the prompt gives
 nothing away:

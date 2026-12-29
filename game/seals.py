@@ -46,12 +46,15 @@ def door_findings(game_map: GameMap) -> list[str]:
 
 def look_at_clue(game_map: GameMap, x: int, y: int) -> list[str]:
     """What a closer look at (x, y) tells of the sealed room."""
+    from game.actions import InvestigateAction
+
     if not is_shut(game_map):
         return []
     seal = game_map.seal
     lines = [seal.trace.form.meaning] if (x, y) in seal.trace.tiles else []
     if (x, y) == seal.probe.spot:
-        lines.append(seal.probe.form.finding if PROBE in game_map.seal_findings else "[e] to investigate.")
+        known = PROBE in game_map.seal_findings
+        lines.append(seal.probe.form.finding if known else f"[e] to investigate ({InvestigateAction.TURNS} turns).")
     return lines
 
 
@@ -61,11 +64,11 @@ def notice(engine: Engine) -> None:
     if game_map is None or not is_shut(game_map):
         return
     seal, found = game_map.seal, game_map.seal_findings
-    if TRACE not in found and any(game_map.visible[tile] for tile in seal.trace.tiles):
+    if TRACE not in found and any(game_map.in_sight[tile] for tile in seal.trace.tiles):
         found.add(TRACE)
         engine.message_log.add_message(seal.trace.form.notice, INTERACT_LOOT)
     spot = seal.probe.spot
-    if PROBE_SEEN not in found and spot is not None and game_map.visible[spot]:
+    if PROBE_SEEN not in found and spot is not None and game_map.in_sight[spot]:
         found.add(PROBE_SEEN)
         engine.message_log.add_message(PROBE_OBJECTS[seal.probe.form.source][3], INTERACT_LOOT)
 
@@ -104,7 +107,7 @@ def threat_in_sight(engine: Engine) -> Entity | None:
             and is_target(e)
             and e.ai_state != "sleeping"
             and temperament_of(e).attacks_on_sight
-            and engine.game_map.visible[e.x, e.y]
+            and engine.game_map.in_sight[e.x, e.y]
         ),
         None,
     )
@@ -119,7 +122,7 @@ def scan_seal(engine: Engine, x: int, y: int, scan_range: int, tier: int) -> Non
         return
     seal, found = game_map.seal, game_map.seal_findings
     probed = seal.probe.spot or seal.door
-    if game_map.visible[probed] and chebyshev(x, y, *probed) <= scan_range:
+    if game_map.in_sight[probed] and chebyshev(x, y, *probed) <= scan_range:
         learn_from_probe(engine)
     if min(chebyshev(x, y, *tile) for tile in seal.inside) > scan_range:
         return
@@ -156,7 +159,7 @@ def occupy(game_map: GameMap, rng: random.Random) -> Entity | None:
     free = [t for t in sorted(seal.inside) if game_map.is_walkable(*t) and not game_map.get_blocking_entity(*t)]
     if not free:
         return None
-    # Clear of the furnishings if possible: interacting with somebody standing on a crate would open the crate.
+    # Clear of the furnishings if there is room, so as not to hide one.
     taken = {(e.x, e.y) for e in game_map.entities}
     spot = max(free, key=lambda t: (t not in taken, chebyshev(*t, *seal.door)))
     occupant = build_enemy(enemy_by_name(seal.occupant), *spot, rng)

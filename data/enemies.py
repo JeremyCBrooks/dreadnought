@@ -992,7 +992,7 @@ COMMUNITIES: dict[str, tuple[Community, ...]] = {
     "derelict": (
         Community(
             "Silent wreck",
-            "Power is out and nothing answers our hails. Readings show only small life.",
+            "Power is out and nothing answers our hails. Readings from the corridors show only small life.",
             ("Glowmoth", "Custodian", "Ship's Cat", "Rival Scavenger", "Trader"),
             weight=15,
         ),

@@ -64,7 +64,6 @@ class _Site:
     outside: Pos
     room: RectRoom
     inside: frozenset[Pos]
-    airless: bool
 
 
 @dataclass(frozen=True, slots=True)
@@ -94,7 +93,7 @@ def place_seal(
     """Seal one of the *rooms* with a *sealable* label, if a single door cuts any of them off from the exit.
 
     Draws from its own random stream, and changes nothing about the place but
-    the door, the windows it could be seen through, which containers hold what,
+    the door, the gaps it could be seen through, which containers hold what,
     and the clues it leaves on the deck outside.
     """
     rng = random.Random(f"seal:{seed}" if seed is not None else None)
@@ -103,10 +102,9 @@ def place_seal(
         return
     site = rng.choice(choices)
     game_map.tiles[site.door] = tile_types.door_sealed
-    _plate_windows(game_map, site, _reach(game_map, exit_pos, site.door), wall_tile)
+    _plate_over(game_map, site, wall_tile)
     _move_prize(game_map, site, rng)
-    likely = [s for s in STORIES if s.hostile or not site.airless]
-    story = rng.choices(likely, weights=[s.weight for s in likely])[0]
+    story = rng.choices(STORIES, weights=[s.weight for s in STORIES])[0]
     species = story.species_at(depth)
     trace, probe = _leave_clues(game_map, site, story, exit_pos, rng)
     game_map.seal = Seal(
@@ -192,10 +190,9 @@ def _reach(game_map: GameMap, start: Pos, shut: Pos) -> dict[Pos, int]:
 
 
 def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sealable: frozenset[str]) -> list[_Site]:
-    """Every way to seal a room of this place."""
+    """Every way to seal a room of this place that has air, and nowhere to go but through its door."""
     tile_ids = game_map.tiles["tile_id"]
-    airlock_id = int(tile_types.airlock_floor["tile_id"])
-    airless = game_map.airless_tiles()
+    ways_out = {int(tile_types.airlock_floor["tile_id"]), int(tile_types.hull_breach["tile_id"])}
     standable = walkable(game_map)
     occupied = {(e.x, e.y) for e in game_map.entities}
     sites: list[_Site] = []
@@ -213,11 +210,9 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
         shut_in = [r for r in rooms if any((i, j) in inside for i in _span(r.x1, r.x2) for j in _span(r.y1, r.y2))]
         if len(inside) < _MIN_TILES or len(shut_in) != 1 or shut_in[0].label not in sealable:
             continue
-        if any(int(tile_ids[tile]) == airlock_id for tile in inside):
-            continue  # another way out
-        if airless[room_side[0]] and not airless[corridor[0]]:
-            continue  # opening it would drag the player in
-        sites.append(_Site(door, corridor[0], shut_in[0], inside, bool(airless[room_side[0]])))
+        if any(int(tile_ids[tile]) in ways_out for tile in inside):
+            continue
+        sites.append(_Site(door, corridor[0], shut_in[0], inside))
     return sites
 
 
@@ -226,13 +221,17 @@ def _span(low: int, high: int) -> range:
     return range(low + 1, high)
 
 
-def _plate_windows(game_map: GameMap, site: _Site, outside: dict[Pos, int], wall_tile: np.ndarray) -> None:
-    """Cover every window through which somebody aboard could look into the sealed room."""
-    window_id = int(tile_types.structure_window["tile_id"])
-    for x, y in np.argwhere(game_map.tiles["tile_id"] == window_id).tolist():
-        around = [(x + dx, y + dy) for dx, dy in NEIGHBOURS_8]
-        if any(tile in site.inside for tile in around) and any(tile in outside for tile in around):
-            game_map.tiles[x, y] = wall_tile
+def _plate_over(game_map: GameMap, site: _Site, wall_tile: np.ndarray) -> None:
+    """Cover every window and gap around the sealed room, so that nobody can look in.
+
+    All of them, not only those onto the ship: a window can be looked into
+    through another one, across open space.
+    """
+    transparent = game_map.tiles["transparent"]
+    for x, y in sorted(site.inside):
+        for tile in ((x + dx, y + dy) for dx, dy in NEIGHBOURS_8):
+            if tile not in site.inside and game_map.in_bounds(*tile) and transparent[tile]:
+                game_map.tiles[tile] = wall_tile
 
 
 def _worth(container: Entity) -> int:

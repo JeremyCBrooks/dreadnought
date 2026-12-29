@@ -238,6 +238,7 @@ def render_collecting(state, engine, width: int = 160, height: int = 50) -> list
         width=width,
         height=height,
         rgb=np.zeros((width, height), dtype=[("ch", np.int32), ("fg", "3u1"), ("bg", "3u1")]),
+        bg=np.zeros((width, height, 3), dtype=np.uint8),
     )
     console.print = lambda *, x, y, string, fg=(255, 255, 255): printed.append((x, y, string, fg))
     console.draw_rect = lambda *a, **kw: None

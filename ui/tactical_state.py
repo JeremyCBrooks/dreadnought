@@ -7,7 +7,7 @@ import time
 from types import SimpleNamespace
 from typing import TYPE_CHECKING, Any
 
-from data.colors import DARK_GRAY, EQUIP_MSG, GRAY, PROMPT
+from data.colors import DARK_GRAY, EQUIP_MSG, GRAY, PROMPT, WARNING
 from data.regions import region_of
 from engine.game_state import State
 from engine.keys import action_keys, cancel_keys, confirm_keys, is_action
@@ -574,7 +574,8 @@ class TacticalState(State):
                 consumed = self._perform_interact(engine, dx, dy, kind)
             else:
                 self._interact_pending = True
-                engine.message_log.add_message("Which direction? (arrow/vi key)", PROMPT)
+                here = ", [.] for here" if (0, 0, "probe") in interact_dirs else ""
+                engine.message_log.add_message(f"Which direction? (arrow/vi key{here})", PROMPT)
                 return True
             moved = False
         elif is_action("scan", key):
@@ -607,15 +608,20 @@ class TacticalState(State):
     def act(self, engine: Engine, action: Any) -> None:
         """Have the player perform *action*, with everything that follows from it."""
         old_x, old_y = engine.player.x, engine.player.y
+        fighter, hp = engine.player.fighter, engine.player.fighter.hp
         consumed = action.perform(engine, engine.player)
         moved = (engine.player.x, engine.player.y) != (old_x, old_y)
         self._resolve_player_action(engine, consumed, moved=moved)
         # Work that takes several turns goes on until it is done, or something puts a stop to it.
         while action.unfinished and engine.current_state is self and self._death_cause is None:
+            hp, lost = fighter.hp, hp - fighter.hp
+            if hp <= lost:
+                engine.message_log.add_message("You break off: another turn like that would kill you.", WARNING)
+                break
             consumed = action.perform(engine, engine.player)
             if not consumed:
                 break
-            self._resolve_player_action(engine, consumed)
+            self._resolve_player_action(engine, consumed, committed=True)
         self._open_requested_screen(engine)
 
     @staticmethod
@@ -630,11 +636,14 @@ class TacticalState(State):
 
         open_requested_screen(engine)
 
-    def _resolve_player_action(self, engine: Engine, consumed: int, *, moved: bool = False) -> None:
+    def _resolve_player_action(
+        self, engine: Engine, consumed: int, *, moved: bool = False, committed: bool = False
+    ) -> None:
         """Run everything that follows a player action that took *consumed* ticks.
 
         Every input mode ends here, so they all agree on the order: leave by
         the hatch, die, let the world take its turns, refresh what the player sees.
+        *committed* means the player was already caught up in it the turn before.
         """
         if not consumed:
             return
@@ -655,7 +664,7 @@ class TacticalState(State):
 
         position = (engine.player.x, engine.player.y)
         for tick in range(consumed):
-            engine.player_committed = tick > 0
+            engine.player_committed = committed or tick > 0
             self._after_player_turn(engine)
             if engine.current_state is not self:
                 break
@@ -877,7 +886,7 @@ class TacticalState(State):
                     dirs.append((dx, dy, "switch"))
                 elif tid == reactor_core_id:
                     dirs.append((dx, dy, "reactor"))
-        if not dirs and probe_spot == (px, py):
+        if probe_spot == (px, py):
             dirs.append((0, 0, "probe"))  # standing on it
         return dirs
 
@@ -887,7 +896,7 @@ class TacticalState(State):
             self._interact_pending = False
             return True
 
-        move = _move_keys().get(key)
+        move = (0, 0) if is_action("wait", key) else _move_keys().get(key)
         if move:
             dx, dy = move
             self._interact_pending = False

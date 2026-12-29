@@ -43,7 +43,7 @@ You set out with a Bent Pipe, a Med-kit and an O2 Canister. You will die, but th
 - **Threat rating** - the briefing rates a place by who lives there and how far out it is
 - **Taking aim** - a creature with a gun spends a turn aiming before every shot. Get out of its sight, close in, or fire first
 - **Feuds** - where two sides are fighting, each goes for whichever foe is nearer, you or the other side
-- **Pressure lights** - a red light on a door means vacuum behind it. The game asks before you do anything that would kill you outright
+- **Pressure lights** - a red light on a door means vacuum on one side of it. The game asks before you do anything that would kill you outright
 - **Sealed rooms** - an `H` is a door someone bolted from your side, with the best things aboard behind it and perhaps something else. Marks on the deck and the door say why it was shut: look (`x`), investigate or listen (`e`, 3 turns), or scan (`s`). Clues never lie, and the door lists what you have found. If it's a person, they need air: patch the corridor before you open the door
 - **Rest** - every jump heals 2 HP
 - **The Dreadnought** - a different ship every game. What you destroy aboard it is not replaced, so you can fall back, recover and return

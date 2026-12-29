@@ -26,6 +26,8 @@ class GameMap:
         fv = fill_tile if fill_tile is not None else tile_types.wall
         self.tiles = np.full((width, height), fill_value=fv, order="F")
         self.visible = np.full((width, height), fill_value=False, order="F")
+        # What the player has a line of sight to: unlike visible, never through walls by the glow of a scan.
+        self.in_sight = np.full((width, height), fill_value=False, order="F")
         self.lit = np.full((width, height), fill_value=False, order="F")
         self.explored = np.full((width, height), fill_value=False, order="F")
         # How each explored tile looked when it was last seen; drawn while it is out of sight.
@@ -107,10 +109,9 @@ class GameMap:
         return [e for e in self._get_entities_at(x, y) if not e.blocks_movement and e.item is not None]
 
     def get_interactable_at(self, x: int, y: int) -> Entity | None:
-        for e in self._get_entities_at(x, y):
-            if getattr(e, "interactable", None):
-                return e
-        return None
+        """What [e] works on at (x, y): somebody standing there, before any furnishing they stand on."""
+        here = [e for e in self._get_entities_at(x, y) if getattr(e, "interactable", None)]
+        return next((e for e in here if e.blocks_movement), here[0] if here else None)
 
     def get_non_blocking_entity_at(self, x: int, y: int) -> Entity | None:
         """Return any non-blocking entity (item or interactable) at (x, y)."""
@@ -121,9 +122,9 @@ class GameMap:
 
     def is_sealed_off(self, x: int, y: int) -> bool:
         """True for a tile inside a sealed room nobody has opened yet."""
-        if self.seal is None or (x, y) not in self.seal.inside:
-            return False
-        return int(self.tiles["tile_id"][self.seal.door]) == int(tile_types.door_sealed["tile_id"])
+        from game.seals import is_shut
+
+        return self.seal is not None and (x, y) in self.seal.inside and is_shut(self)
 
     @property
     def can_lose_air(self) -> bool:
@@ -369,11 +370,12 @@ class GameMap:
             lines.append(("Its pressure light is red: vacuum on one side.", tile_types.PRESSURE_LIGHT))
 
         if tid == int(tile_types.door_sealed["tile_id"]):
-            from game.seals import door_findings
+            from game.seals import can_listen, door_findings
 
             if self.seal is not None and (x, y) == self.seal.door:
                 lines += [(line, (210, 200, 170)) for line in door_findings(self)]
-            lines.append(("[e] to listen, or to draw the bolt.", (200, 220, 150)))
+            offer = "[e] to listen, or to draw the bolt." if can_listen(self) else "[e] to draw the bolt."
+            lines.append((offer, (200, 220, 150)))
         if self.seal is not None:
             from game.seals import look_at_clue
 
@@ -459,6 +461,7 @@ class GameMap:
     def update_fov(self, x: int, y: int, radius: int | None = None) -> None:
         if self.debug_visible_all:
             self.visible[:] = True
+            self.in_sight[:] = True
             self.lit[:] = True
             self._see(self.visible)
             return
@@ -474,6 +477,7 @@ class GameMap:
             (x, y),
             radius=0,
         )
+        self.in_sight[:] = self.visible
 
         # Lit mask: only tiles within fov_radius get bright appearance
         ix = np.arange(self.width)[:, np.newaxis]

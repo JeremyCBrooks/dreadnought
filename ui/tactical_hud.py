@@ -132,7 +132,9 @@ def render_stats(console: Any, engine: Engine, layout: SimpleNamespace, view: Hu
     # LOADOUT display (2 slots)
     loadout_section_start = row + 1
     ground_header_y = loadout_section_start + 3  # 1 header + 2 slot lines
-    ground_max_lines = min(GROUND_MAX_LINES_DEFAULT, max(1, ctrl_y - 1 - ground_header_y))
+    ground_max_lines = max(1, ctrl_y - 1 - ground_header_y)
+    if view.look_cursor is None:
+        ground_max_lines = min(GROUND_MAX_LINES_DEFAULT, ground_max_lines)
 
     console.print(x=x, y=row, string="LOADOUT:", fg=(180, 180, 200))
     row += 1
@@ -179,7 +181,8 @@ def render_stats(console: Any, engine: Engine, layout: SimpleNamespace, view: Hu
     from game.scanner import build_nearby_entries
 
     nearby_y = ground_header_y + 1 + min(len(wrapped), ground_max_lines) + 1
-    nearby_entries = build_nearby_entries(engine)
+    # As many as fit between its header and the key hints.
+    nearby_entries = build_nearby_entries(engine)[: max(0, min(8, ctrl_y - nearby_y - 1))]
     if nearby_entries:
         _cat_colors = {
             "creature": (255, 80, 80),
@@ -192,7 +195,7 @@ def render_stats(console: Any, engine: Engine, layout: SimpleNamespace, view: Hu
         header_color = (180, 180, 200)
         console.print(x=x, y=nearby_y, string=header, fg=header_color)
         nearby_y += 1
-        for entry in nearby_entries[:8]:
+        for entry in nearby_entries:
             targeted = (
                 view.ranged_cursor is not None and entry.x == view.ranged_cursor[0] and entry.y == view.ranged_cursor[1]
             )

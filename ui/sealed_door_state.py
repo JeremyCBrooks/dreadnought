@@ -11,7 +11,10 @@ if TYPE_CHECKING:
 
 
 class SealedDoorState(ConfirmDialogState):
-    """Shows everything known about the room, so that nobody opens it by accident or has to take notes."""
+    """Shows everything known about the room, so that nobody opens it by accident or has to take notes.
+
+    None of its keys may be a movement key: held a moment too long, it would walk the player off.
+    """
 
     title = "BOLTED FROM THIS SIDE"
 
@@ -30,7 +33,11 @@ class SealedDoorState(ConfirmDialogState):
         from game.actions import InvestigateAction
         from game.seals import can_listen
 
-        listen = [(f"[L] Listen ({InvestigateAction.TURNS} turns)", GRAY)] if can_listen(engine.game_map) else []
+        listen = (
+            [(f"[P] Put your ear to it and listen ({InvestigateAction.TURNS} turns)", GRAY)]
+            if can_listen(engine.game_map)
+            else []
+        )
         return [*listen, ("[O] Draw the bolt", GRAY), ("[ESC] Leave it", GRAY)]
 
     def ev_key(self, engine: Engine, event: Any) -> bool:
@@ -46,7 +53,7 @@ class SealedDoorState(ConfirmDialogState):
         elif event.sym == K.O:
             engine.pop_state()
             engine.current_state.act(engine, ToggleDoorAction(self.dx, self.dy))
-        elif event.sym == K.L and can_listen(engine.game_map):
+        elif event.sym == K.P and can_listen(engine.game_map):
             engine.pop_state()
             engine.current_state.act(engine, InvestigateAction())
         return True  # consume all other keys
