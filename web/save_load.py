@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 18
+SAVE_VERSION = 19
 
 
 class OutdatedSaveError(Exception):
@@ -533,13 +533,16 @@ def _game_over_record(engine: Engine) -> dict | None:
     from ui.game_over_state import GameOverState
     from ui.tactical_state import TacticalState
 
+    def ended_with(screen: GameOverState) -> dict:
+        return {**make_death_save_dict(screen.cause), "title": screen.title, "victory": screen.victory}
+
     for state in engine.states:
         if isinstance(state, GameOverState):
-            return {**make_death_save_dict(state.cause), "title": state.title, "victory": state.victory}
+            return ended_with(state)
         if isinstance(state, TacticalState) and getattr(state, "_death_cause", None) is not None:
-            return make_death_save_dict(state._death_cause)
+            return ended_with(GameOverState(cause=state._death_cause))
         if isinstance(state, TacticalState) and engine.player is not None and engine.player.drifting:
-            return make_death_save_dict(LOST_TO_VOID)
+            return ended_with(GameOverState(cause=LOST_TO_VOID))
     return None
 
 
@@ -587,7 +590,7 @@ def milestone(engine: Engine) -> tuple:
     """How far the run has come, in the steps worth saving at: a run or a mission begun or over, another system."""
     galaxy = engine.galaxy
     where = (galaxy.seed, galaxy.current_system) if galaxy is not None else None
-    return where, _game_over_record(engine) is not None, is_mid_mission(engine)
+    return where, _game_over_record(engine), is_mid_mission(engine)
 
 
 def _finish_mission(engine: Engine, stowaway: str | None) -> None:

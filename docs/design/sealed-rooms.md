@@ -42,8 +42,8 @@ player can look out of one window and in through another. Otherwise the room is 
 in it.
 
 **The prize.** The three most valuable container items aboard (by `TRADE_VALUES`) are swapped into the
-room's containers. Nothing is added, so total loot does not grow. Hull Patches are never moved in: a captive may
-need one on this side of the door. Across everything aboard, the best
+room's containers. Nothing is added, so total loot does not grow. Hull Patches are never moved in, and a room
+that holds the only ones aboard is never sealed: a captive may need one on this side of the door. Across everything aboard, the best
 three items are about 36% of the value.
 
 **The door.** A new tile, drawn as `H` so it does not rely on colour. It blocks sight, air and every
@@ -139,7 +139,7 @@ Of the rooms measured, 88% (149 of 170) open onto an airless corridor. Opening t
   open the door and wait: a slam costs up to 3 HP, and most of them have 3-5.
 - **Captives do.** They have 4 HP, and vacuum costs 1 HP a turn. Saving them means patching the corridor
   first, which takes 1-3 charges. A Hull Patch has 3. (Of 54 captives measured, 10 had air outside the door
-  already and none needed more than 3.)
+  already and none needed more than 3.) One left behind without air is not there on the next visit.
 - **A quiet ship may still hide something.** The briefing on a peaceful wreck speaks only of its corridors.
 
 Before venting any sealed room the game asks, in the same words whatever is inside, so the prompt gives

@@ -142,6 +142,16 @@ def occupant_of(game_map: GameMap) -> Entity | None:
     )
 
 
+def occupant_remains(game_map: GameMap) -> bool:
+    """True if whoever was let out will be here the next time the player comes: alive, and able to breathe."""
+    from game.creatures import is_immune
+
+    occupant = occupant_of(game_map)
+    if occupant is None:
+        return False
+    return is_immune(occupant, "vacuum") or not game_map.airless_tiles()[occupant.x, occupant.y]
+
+
 def occupy(game_map: GameMap, rng: random.Random) -> Entity | None:
     """Put the occupant in the sealed room, as far from its door as there is space. Returns it, if there is one.
 
@@ -149,7 +159,7 @@ def occupy(game_map: GameMap, rng: random.Random) -> Entity | None:
     seen, or be replaced along with the rest of a place's creatures.
     """
     from data.enemies import enemy_by_name
-    from game.creatures import make_immune
+    from game.creatures import make_immune, take_sides
     from game.factories import build_enemy
     from game.helpers import chebyshev
 
@@ -171,6 +181,7 @@ def occupy(game_map: GameMap, rng: random.Random) -> Entity | None:
         make_immune(occupant, "vacuum")
     game_map.entities.append(occupant)
     game_map.invalidate_entity_index()
+    take_sides(game_map)
     return occupant
 
 

@@ -267,7 +267,11 @@ class PlayingSocket(FakeSocket):
             yield message
 
     def press(self, key: str) -> None:
-        self._keys.put_nowait({"type": "keyup", "key": key, "code": key})
+        for what in ("keydown", "keyup"):
+            self.send_key(what, key)
+
+    def send_key(self, what: str, key: str, **more) -> None:
+        self._keys.put_nowait({"type": what, "key": key, "code": key, **more})
 
     def hang_up(self) -> None:
         self._keys.put_nowait(None)
@@ -330,15 +334,64 @@ class TestCheckpoints:
         ws.hang_up()
         await _finish(task)
 
-    async def test_an_ordinary_turn_is_not_saved(self, player, monkeypatch):
+    async def test_reaching_another_system_is_saved_at_once(self, player):
+        user_id, token = player
+        ws, task, engine = await self._connected(token)
+        galaxy = engine.galaxy
+        galaxy.current_system = next(name for name in galaxy.systems if name != galaxy.current_system)
+        ws.press("Escape")
+        await self._saved_when(user_id, lambda save: save["galaxy"]["current_system"] == galaxy.current_system)
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_the_cause_of_death_is_saved_as_it_turned_out(self, player):
+        """Drifting is as good as lost; what they hit on the way is only known later."""
+        user_id, token = player
+        ws, task, engine = await self._connected(token)
+        state = enter_mission(engine)
+        engine.player.drifting = True
+        state._drift_timer = float("inf")  # hold them there
+        ws.press("Escape")
+        await self._saved_when(user_id, lambda save: save.get("dead"))
+        state._handle_player_death(engine, "Slammed into the hull.")
+        ws.press("Escape")
+        saved = await self._saved_when(user_id, lambda save: "hull" in save["cause"])
+        assert saved["title"] == "YOU DIED"
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_what_the_browser_says_of_a_key_reaches_the_game(self, player):
+        """A key held since before the page connected, or meant for the system, is not a turn."""
         _, token = player
-        ws, task, _ = await self._connected(token)
-        saves = []
-        monkeypatch.setattr(db, "save_game", lambda *args: saves.append(args) or asyncio.sleep(0))
+        ws, task, engine = await self._connected(token)
+        enter_mission(engine)
+        turn = engine.turn_counter
+        for more in ({"repeat": True}, {"meta": True}):
+            ws.send_key("keydown", ".", **more)
+            ws.send_key("keyup", ".")
+        ws.press(".")
+        await self._until(lambda: engine.turn_counter > turn)
         frames = len(ws.sent)
+        ws.press("Escape")
+        await self._until(lambda: len(ws.sent) > frames)
+        assert engine.turn_counter == turn + 1
+        ws.hang_up()
+        await _finish(task)
+
+    async def test_an_ordinary_turn_is_not_saved(self, player, monkeypatch):
+        user_id, token = player
+        ws, task, engine = await self._connected(token)
+        enter_mission(engine)
+        ws.press("Escape")
+        await self._saved_when(user_id, lambda save: save["mid_mission"])
+        saves, turn = [], engine.turn_counter
+        monkeypatch.setattr(db, "save_game", lambda *args: saves.append(args) or asyncio.sleep(0))
         for _ in range(3):
-            ws.press("Escape")
-        await self._until(lambda: len(ws.sent) >= frames + 3)
+            ws.press(".")
+        await self._until(lambda: engine.turn_counter == turn + 3)
+        frames = len(ws.sent)
+        ws.press("Escape")
+        await self._until(lambda: len(ws.sent) > frames)
         assert saves == []
         ws.hang_up()
         await _finish(task)

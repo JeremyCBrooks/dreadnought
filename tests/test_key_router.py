@@ -10,7 +10,7 @@ import tcod.event
 from engine.keys import KeyRouter
 
 K = tcod.event.KeySym
-CTRL, ALT = tcod.event.Modifier.CTRL, tcod.event.Modifier.ALT
+CTRL, ALT, SHIFT = tcod.event.Modifier.CTRL, tcod.event.Modifier.ALT, tcod.event.Modifier.LSHIFT
 
 
 def _event(sym, mod=0, *, repeat=False):
@@ -106,24 +106,55 @@ class TestAScreenThatChangesUnderAHeldKey:
         assert self._walk_across((K.S, "down", "ship"), (K.S, "up", "helm")) == [False, True]
 
 
-def _hold(engine, sym, *, repeats: int = 5) -> None:
-    """Hold *sym* down through the real input loop."""
+class TestAKeyHeldSinceBeforeTheGameWasListening:
+    """The page connected, or the window came to the front, with it already down."""
+
+    @pytest.mark.parametrize("sym", [K.S, K.UP])
+    def test_it_does_nothing_until_it_is_pressed_afresh(self, sym):
+        assert _acted_on((sym, "repeat", 0), (sym, "repeat", 0), (sym, "up", 0)) == []
+
+    def test_then_it_works(self):
+        before = [(K.S, "repeat", 0), (K.S, "up", 0)]
+        assert _acted_on(*before, (K.S, "down", 0), (K.S, "up", 0)) == [K.S]
+
+
+@pytest.mark.parametrize(("pressed_with", "repeated_with"), [(SHIFT, 0), (0, 0)])
+def test_a_key_held_long_enough_to_repeat_keeps_the_modifiers_it_was_pressed_with(pressed_with, repeated_with):
+    router = KeyRouter()
+    router.accepts(_event(K.Q, pressed_with), pressed=True)
+    for _ in range(3):
+        router.accepts(_event(K.Q, repeated_with, repeat=True), pressed=True)
+    release = _event(K.Q)
+    assert router.accepts(release, pressed=False)
+    assert release.mod == pressed_with
+
+
+def _play(engine, *events: tuple[int, str]) -> None:
+    """Send (sym, "down" | "repeat" | "up") events through the real input loop."""
     import asyncio
 
     from web.key_map import WebKeyEvent
-
-    held = [WebKeyEvent(sym=sym, type="keydown", repeat=i > 0) for i in range(repeats + 1)]
 
     async def ignore(frame: dict) -> None:
         pass
 
     async def play() -> None:
         queue: asyncio.Queue = asyncio.Queue()
-        for event in (*held, WebKeyEvent(sym=sym, type="keyup"), None):
-            queue.put_nowait(event)
+        for sym, what in events:
+            queue.put_nowait(WebKeyEvent(sym=sym, type="keyup" if what == "up" else "keydown", repeat=what == "repeat"))
+        queue.put_nowait(None)
         await engine.run_async(ignore, queue)
 
     asyncio.run(play())
+
+
+def _held(sym, *, repeats: int = 5) -> list[tuple[int, str]]:
+    return [(sym, "down"), *[(sym, "repeat")] * repeats, (sym, "up")]
+
+
+def _hold(engine, sym, *, repeats: int = 5) -> None:
+    """Hold *sym* down through the real input loop."""
+    _play(engine, *_held(sym, repeats=repeats))
 
 
 class TestWalkingBackToTheHelm:
@@ -194,3 +225,57 @@ class TestWalkingBackToTheHelm:
         _hold(engine, answer)
         assert engine.current_state is state
         assert (engine.player.x, engine.player.y) == spot
+
+
+class TestAQuestionAnsweredWithAHeldKey:
+    """The dungeon asks some things without another screen, and what its keys mean changes all the same."""
+
+    def _between_two_doors(self):
+        """(engine, state): shut doors to the left and right of the player, and clear deck beyond them."""
+        from tests.conftest import enter_mission, new_game
+        from world import tile_types
+
+        engine, _ = new_game(1)
+        state = enter_mission(engine)
+        game_map = engine.game_map
+        game_map.entities[:] = [engine.player]
+        game_map.tiles[1:18, 1:6] = tile_types.wall
+        game_map.tiles[2:17, 3] = tile_types.floor
+        for x in (8, 10):
+            game_map.tiles[x, 3] = tile_types.door_closed
+        engine.player.x, engine.player.y = 9, 3
+        game_map.invalidate_entity_index()
+        game_map.invalidate_hazards()
+        game_map.update_fov(9, 3)
+        return engine, state
+
+    def test_it_opens_the_door_and_no_more(self):
+        from game.helpers import is_door_closed
+
+        engine, state = self._between_two_doors()
+        _play(engine, (K.E, "down"), (K.E, "up"), *_held(K.RIGHT))
+        assert not state._interact_pending
+        assert not is_door_closed(engine.game_map, 10, 3)
+        assert engine.player.x == 9
+
+    def test_pressed_afresh_it_walks_through(self):
+        engine, _ = self._between_two_doors()
+        _play(engine, (K.E, "down"), (K.E, "up"), *_held(K.RIGHT), (K.RIGHT, "down"))
+        assert engine.player.x == 10
+
+    def test_a_key_held_since_before_the_question_does_not_answer_it(self):
+        engine, state = self._between_two_doors()
+        turn = engine.turn_counter
+        _play(engine, (K.UP, "down"), (K.E, "down"), (K.E, "up"), (K.UP, "repeat"), (K.UP, "up"))
+        assert state._interact_pending
+        assert engine.turn_counter == turn
+
+    def test_a_key_that_moved_the_cursor_does_not_walk_the_player(self):
+        engine, state = self._between_two_doors()
+        looking = [(K.X, "down"), (K.X, "up")]
+        _play(engine, *looking, (K.LEFT, "down"), (K.LEFT, "repeat"))
+        assert state._look_cursor == (7, 3), "it repeats while nothing changes"
+        state._look_cursor = None
+        engine.game_map.tiles[8, 3] = engine.game_map.tiles[7, 3]
+        _play(engine, *looking, (K.LEFT, "down"), *looking, (K.LEFT, "repeat"), (K.LEFT, "repeat"))
+        assert state._look_cursor is None and engine.player.x == 9

@@ -12,6 +12,7 @@ from world import tile_types
 if TYPE_CHECKING:
     from collections.abc import Iterable
 
+    from data.enemies import Community
     from game.entity import Entity
     from world.dungeon_gen.seals import Seal
 
@@ -54,6 +55,8 @@ class GameMap:
         self.pull_directions: dict[tuple[int, int], tuple[int, int]] | None = None
         self._vacuum_baseline_set: bool = False
         self.biome: str | None = None
+        # What lives here: whoever turns up later takes the same side in its quarrels (see game.creatures.take_sides).
+        self.community: Community | None = None
         self.debug_visible_all: bool = False
         # Species -> what that service creature has left to give here (see game.creatures.update_account)
         self.accounts: dict[str, dict[str, int]] = {}

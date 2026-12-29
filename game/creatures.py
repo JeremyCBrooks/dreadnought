@@ -77,9 +77,10 @@ def threat_level(community: Community | None, depth: int) -> str:
 # ---- Feuds ----
 
 
-def take_sides(game_map: GameMap, community: Community) -> None:
-    """Set the two sides of *community* against each other, if it has any."""
-    if community.sides is None:
+def take_sides(game_map: GameMap) -> None:
+    """Set the two sides of the community that lives here against each other, if it has any."""
+    community = game_map.community
+    if community is None or community.sides is None:
         return
     ours, theirs = community.sides
     for creature in game_map.entities:

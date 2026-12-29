@@ -110,6 +110,11 @@ def trigger_hazard(engine: Engine, hazard: dict, source_name: str) -> None:
         engine.active_effects.append({"type": htype, "dot": dot, "remaining": duration, "source": source_name})
 
 
+def sickness_next_turn(engine: Engine) -> int:
+    """HP that apply_dot_effects is about to take from the player."""
+    return sum(effect["dot"] for effect in engine.active_effects)
+
+
 def apply_dot_effects(engine: Engine) -> None:
     """Call each turn: apply all active DoT effects, decrement remaining, remove expired."""
     if not engine.active_effects or not engine.player:

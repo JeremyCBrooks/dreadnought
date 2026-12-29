@@ -2,15 +2,19 @@
 
 from __future__ import annotations
 
+import random
 from functools import cache
 
 import numpy as np
 import pytest
 
 from game.creatures import temperament_of
+from game.entity import Entity
 from game.helpers import chebyshev
 from world import tile_types
-from world.dungeon_gen import generate_dungeon
+from world.dungeon_gen import generate_dungeon, hull
+from world.dungeon_gen.rooms import RectRoom, _room_wall_positions
+from world.game_map import GameMap
 
 PLACES = ("derelict", "starbase", "colony", "asteroid")
 
@@ -60,6 +64,52 @@ def test_there_are_still_furnishings_on_the_walls(loc_type):
         if e.interactable and e.ai is None and not game_map.tiles["walkable"][e.x, e.y]
     )
     assert on_walls >= 10
+
+
+class TestNothingIsBuiltOverAFurnishing:
+    """Each hole in the hull is made where there is a wall, and what hangs on that wall is in the way of one."""
+
+    @staticmethod
+    def _hull():
+        """A room in the middle of a solid hull, and a locker on every tile of its walls but one."""
+        game_map = GameMap(20, 20)
+        game_map.tiles[:] = tile_types.structure_wall
+        game_map.tiles[8:12, 8:12] = tile_types.floor
+        room = RectRoom(7, 7, 5, 5)
+        return game_map, room
+
+    @staticmethod
+    def _hang(game_map, tiles) -> set[tuple[int, int]]:
+        for x, y in tiles:
+            game_map.entities.append(Entity(x=x, y=y, name="Locker", interactable={"kind": "locker"}))
+        return set(tiles)
+
+    def test_an_airlock(self):
+        game_map, room = self._hull()
+        built = 0
+        for seed in range(30):
+            game_map, room = self._hull()
+            walls = _room_wall_positions(room)
+            lockers = self._hang(game_map, [spot for i, spot in enumerate(walls) if i % 3])
+            hull._place_airlocks(game_map, random.Random(seed), [room], tile_types.structure_wall, tile_types.floor)
+            for airlock in game_map.airlocks:
+                built += 1
+                assert airlock["interior_door"] not in lockers and airlock["switch"] not in lockers
+        assert built >= 10
+
+    def test_a_breach_in_a_rock(self):
+        built = 0
+        for seed in range(30):
+            game_map = GameMap(20, 20)
+            game_map.tiles[:] = tile_types.rock_wall
+            game_map.tiles[2:18, 2:18] = tile_types.rock_floor
+            edge = [(i, j) for i in range(2, 18) for j in (0, 1, 18, 19)]
+            lockers = self._hang(game_map, [spot for i, spot in enumerate(edge) if i % 3])
+            hull._place_asteroid_breaches(game_map, random.Random(seed))
+            built += len(game_map.hull_breaches)
+            space = game_map.tiles["tile_id"] == int(tile_types.space["tile_id"])
+            assert not lockers & {*game_map.hull_breaches, *map(tuple, np.argwhere(space).tolist())}
+        assert built >= 30
 
 
 def test_every_airlock_still_has_its_switch():

@@ -40,6 +40,9 @@ class State:
     """Base class for all game states. Subclass and override methods."""
 
     needs_animation: bool = False
+    # What this screen takes keys to mean just now, if that varies. A change of it is as good as another
+    # screen: a key held since before does nothing until it is pressed afresh (see engine.keys.KeyRouter).
+    key_mode: str | None = None
 
     def on_enter(self, engine: Engine) -> None:
         pass
@@ -166,6 +169,11 @@ class Engine:
         self._state_stack.append(state)
         state.on_enter(self)
 
+    def _facing(self) -> tuple[State | None, str | None]:
+        """What the player's keys go to: the screen, and what it takes them to mean."""
+        state = self.current_state
+        return state, state.key_mode if state is not None else None
+
     async def run_async(
         self,
         send_frame: Callable[[dict], Awaitable[None]],
@@ -210,7 +218,7 @@ class Engine:
                 if event is None:  # sentinel: client disconnected
                     return
                 state = self.current_state
-                if keys.accepts(event, pressed=event.type == "keydown", screen=state) and state:
+                if keys.accepts(event, pressed=event.type == "keydown", screen=self._facing()) and state:
                     state.ev_key(self, event)
             except TimeoutError:
                 pass  # animation tick - loop and re-render
@@ -249,14 +257,14 @@ class Engine:
                     if isinstance(event, tcod.event.Quit):
                         return
                     if isinstance(event, tcod.event.KeyDown):
-                        if not keys.accepts(event, pressed=True, screen=self.current_state):
+                        if not keys.accepts(event, pressed=True, screen=self._facing()):
                             continue
                         if self.current_state:
                             self.current_state.ev_key(self, event)
                         else:
                             return
                     elif isinstance(event, tcod.event.KeyUp):
-                        if not keys.accepts(event, pressed=False, screen=self.current_state):
+                        if not keys.accepts(event, pressed=False, screen=self._facing()):
                             continue
                         if self.current_state:
                             handled = self.current_state.ev_key(self, event)

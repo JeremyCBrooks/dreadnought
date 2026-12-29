@@ -1,5 +1,9 @@
 """Tests for web/key_map.py."""
 
+import tcod.event
+
+from web.key_map import KeyReader
+
 
 def test_arrow_keys_mapped():
     import tcod.event
@@ -128,3 +132,47 @@ def test_mod_flags_none():
     from web.key_map import mod_flags
 
     assert mod_flags(shift=False, ctrl=False, alt=False) == 0
+
+
+def _sent(key: str, code: str, *, up: bool = False, **more) -> dict:
+    return {"type": "keyup" if up else "keydown", "key": key, "code": code, **more}
+
+
+class TestReadingTheBrowser:
+    """web.key_map.KeyReader, which turns what one browser sends into key events."""
+
+    def test_a_character_typed_with_shift_is_let_go_of_whichever_key_comes_up_first(self):
+        """On a French keyboard "." is Shift and ";", and the release says ";" if Shift is up already."""
+        for released_as in (".", ";"):
+            keys = KeyReader()
+            down = keys.read(_sent(".", "Comma", shift=True))
+            up = keys.read(_sent(released_as, "Comma", up=True))
+            assert (down.sym, down.type) == (tcod.event.KeySym.PERIOD, "keydown")
+            assert (up.sym, up.type) == (tcod.event.KeySym.PERIOD, "keyup")
+
+    def test_a_repeat_is_of_the_key_that_was_pressed(self):
+        keys = KeyReader()
+        keys.read(_sent(".", "Comma", shift=True))
+        assert keys.read(_sent(";", "Comma", repeat=True)).sym == tcod.event.KeySym.PERIOD
+
+    def test_pressed_again_it_is_whatever_it_is_now(self):
+        keys = KeyReader()
+        keys.read(_sent(".", "Comma", shift=True))
+        assert keys.read(_sent(";", "Comma")) is None
+        assert keys.read(_sent(";", "Comma", up=True)) is None
+
+    def test_a_key_the_game_has_no_use_for_is_nothing(self):
+        assert KeyReader().read(_sent("Dead", "BracketLeft")) is None
+
+    def test_the_number_pad_is_told_apart(self):
+        assert KeyReader().read(_sent("4", "Numpad4")).sym == tcod.event.KeySym.KP_4
+        assert KeyReader().read(_sent("4", "Digit4")).sym == tcod.event.KeySym.N4
+
+    def test_it_says_whether_the_key_is_still_held_and_with_what(self):
+        flags = tcod.event.Modifier
+        held = {"shift": flags.SHIFT, "ctrl": flags.CTRL, "alt": flags.ALT, "meta": flags.GUI}
+        for name, flag in held.items():
+            event = KeyReader().read(_sent("s", "KeyS", **{name: True}))
+            assert [other for other, its in held.items() if event.mod & its] == [name], flag
+            assert event.repeat is False
+        assert KeyReader().read(_sent("s", "KeyS", repeat=True)).repeat is True

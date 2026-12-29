@@ -3,7 +3,9 @@
 from __future__ import annotations
 
 import json
+import random
 from collections import Counter, deque
+from dataclasses import replace
 from functools import cache
 
 import numpy as np
@@ -11,13 +13,19 @@ import pytest
 import tcod.event
 import tcod.map
 
-from data.enemies import enemy_by_name
+from data.enemies import COMMUNITIES, enemy_by_name
 from data.items import TRADE_VALUES, item_by_name
 from data.seals import (
+    ALIVE,
+    BASIC_READINGS,
     CAPTIVE,
     DOOR_CLUES,
+    FULL_READINGS,
     HOARD,
     MALFUNCTION,
+    MOVING,
+    NOTHING,
+    PROBE_OBJECTS,
     PROBES,
     QUARANTINE,
     STORIES,
@@ -30,6 +38,7 @@ from game.actions import BumpAction, InvestigateAction, ScanAction, ToggleDoorAc
 from game.consumables import HULL_PATCH_RANGE, _breach_in_reach
 from game.entity import Entity, Fighter
 from game.helpers import chebyshev, is_diagonal_blocked, is_door_closed
+from game.suit import Suit
 from game.turn import advance_turn
 from tests.conftest import FakeEvent, MockEngine, enter_ship, make_arena, make_creature, make_scanner, new_game
 from ui.caution_state import CautionState
@@ -207,6 +216,29 @@ class TestWhichRoom:
             if first.seal is not None:
                 assert again.seal.door == first.seal.door
                 assert _loot(_containers(again)) == _loot(_containers(first))
+
+
+class TestWhatSealingLeavesAlone:
+    @pytest.mark.parametrize("seed", [123, 174, 266, *range(0, 60, 4)])
+    def test_no_hole_in_the_hull_is_walled_up(self, seed):
+        """Covering the windows of a room must not cover the way out of a breach beside it."""
+        game_map, _, _ = _fresh_derelict(seed, sealed=True, breached=True, depth=2)
+        space = int(tile_types.space["tile_id"])
+        assert game_map.hull_breaches
+        for x, y in game_map.hull_breaches:
+            beside = ((x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1))
+            assert space in [int(game_map.tiles["tile_id"][tile]) for tile in beside]
+
+    @pytest.mark.parametrize("seed", [93, 116, 216, 1352, *range(0, 60, 4)])
+    def test_the_only_patches_aboard_are_never_locked_in(self, seed):
+        """Somebody in there may need one before the door is opened."""
+        game_map, _, _ = _fresh_derelict(seed, sealed=True, depth=2)
+        patches = [
+            (e.x, e.y)
+            for e in game_map.entities
+            if ((e.interactable or {}).get("loot") or e.item or {}).get("type") == "hull_repair"
+        ]
+        assert not patches or game_map.seal is None or any(spot not in game_map.seal.inside for spot in patches)
 
 
 class TestWhereThereIsNone:
@@ -674,6 +706,14 @@ class TestNoticing:
             state.ev_key(engine, FakeEvent(K.PERIOD))
         assert _log(engine).count(seal.trace.form.notice) == 1
 
+    @pytest.mark.parametrize("source", ["body", "terminal"])
+    def test_so_is_the_thing_to_investigate(self, source):
+        engine, _ = _aboard_with(source=source)
+        _go_beside(engine, engine.game_map.seal.probe.spot)
+        for _ in range(3):
+            engine.current_state.ev_key(engine, FakeEvent(K.PERIOD))
+        assert _log(engine).count(PROBE_OBJECTS[source][3]) == 1
+
     def test_nothing_is_said_of_what_is_out_of_sight(self):
         engine, _ = _shared_game()
         for i in range(40):
@@ -847,6 +887,14 @@ class TestScanning:
                 assert "alive" not in _log(engine) and "life signs" not in _log(engine)
             occupant = engine.game_map.seal.occupant
             assert occupant is None or occupant not in _log(engine)
+
+    def test_what_a_scan_cannot_place_it_says_so(self):
+        """It lists whatever it finds, and whoever is in there is not on the list."""
+        for reading in (*BASIC_READINGS.items(), *FULL_READINGS.items()):
+            assert ("cannot place it" in reading[1]) == (reading[0] != NOTHING)
+
+    def test_a_basic_scan_does_not_mean_the_crates(self):
+        assert all("besides what is stored" in BASIC_READINGS[reading] for reading in (ALIVE, MOVING))
 
     def test_a_room_out_of_range_is_not_read(self):
         engine, _ = _aboard_with(story=QUARANTINE)
@@ -1113,6 +1161,18 @@ class TestTheCaptive:
         assert engine.game_map.seal.gift == gift
 
     @pytest.mark.parametrize("reloaded", [False, True])
+    def test_left_without_air_they_are_not_there_to_come_back_to(self, reloaded):
+        engine, name, captive = _freed()
+        _let_the_air_out(engine)
+        assert engine.game_map.airless_tiles()[captive.x, captive.y] and captive.fighter.hp > 0
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        location = next(loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.name == name)
+        engine.push_state(TacticalState(location=location, depth=2))
+        assert not [e for e in engine.game_map.entities if e.name == "Captive"]
+
+    @pytest.mark.parametrize("reloaded", [False, True])
     def test_once_thanked_they_move_on(self, reloaded):
         from game.actions import InteractAction
 
@@ -1145,8 +1205,6 @@ class TestTheCaptive:
         assert engine.player.inventory == []
 
     def test_they_live_nowhere_else(self):
-        from data.enemies import COMMUNITIES
-
         assert not [c.name for places in COMMUNITIES.values() for c in places if "Captive" in c.members]
 
 
@@ -1211,7 +1269,9 @@ class TestThePanel:
         state = engine.current_state
         state.ev_key(engine, FakeEvent(K.X))
         state._look_cursor = engine.game_map.seal.door
+        _look(engine, engine.game_map.seal.door)
         state._update_ground_look(engine)
+        assert len(state._ground_lines) >= 4
         places = [(x, y) for x, y, _, _ in render_collecting(state, engine) if x > 0]
         assert len(places) == len(set(places))
 
@@ -1286,6 +1346,50 @@ class TestInvestigatingSafely:
         assert engine.player.fighter.hp == 1
         assert engine.current_state is state and state._death_cause is None
         assert "another turn" in _log(engine)
+
+    def _in_the_vacuum(self, *, hp: int, turns_of_air: int):
+        engine = self._beside_the_body()
+        _let_the_air_out(engine)
+        assert engine.game_map.airless_tiles()[engine.player.x, engine.player.y]
+        engine.suit = Suit("EVA Suit", {"vacuum": 5})
+        engine.suit.current_pools["vacuum"] = 1
+        engine.suit._drain_ticks["vacuum"] = Suit.DRAIN_INTERVAL - turns_of_air
+        engine.player.fighter.hp = hp
+        return engine
+
+    def test_it_stops_before_running_out_of_air_would_kill(self):
+        """Nothing has hurt them yet: only what is coming tells that the next turn is one too many."""
+        engine = self._in_the_vacuum(hp=1, turns_of_air=1)
+        state, turn = engine.current_state, engine.turn_counter
+        state.act(engine, InvestigateAction())
+        assert engine.turn_counter == turn + 1
+        assert engine.player.fighter.hp == 1 and state._death_cause is None
+        assert "another turn" in _log(engine)
+
+    def test_running_out_of_air_does_not_stop_somebody_who_can_take_it(self):
+        engine = self._in_the_vacuum(hp=3, turns_of_air=1)
+        engine.current_state.act(engine, InvestigateAction())
+        assert engine.player.fighter.hp == 1
+        assert engine.game_map.seal.probe.form.finding in _log(engine)
+
+    def test_it_stops_before_a_sickness_would_kill(self):
+        engine = self._in_the_vacuum(hp=3, turns_of_air=1)
+        engine.active_effects.append({"type": "radiation", "dot": 1, "remaining": 5, "source": "Crate"})
+        engine.current_state.act(engine, InvestigateAction())
+        assert engine.player.fighter.hp == 2, "a turn of sickness and one without air would have been the end"
+        assert "another turn" in _log(engine)
+
+    def test_dragged_away_it_does_not_say_there_is_nothing_more_to_learn(self, monkeypatch):
+        engine = self._beside_the_body()
+
+        def swept_off(engine):
+            engine.player.x, engine.player.y = engine.current_state.exit_pos
+
+        monkeypatch.setattr("game.turn.advance_turn", swept_off)
+        engine.current_state.act(engine, InvestigateAction())
+        assert engine.game_map.seal.probe.form.finding not in _log(engine)
+        assert "nothing more to learn" not in _log(engine)
+        assert "dragged away" in _log(engine)
 
     def test_a_steady_drain_does_not_stop_somebody_who_can_take_it(self, monkeypatch):
         engine = self._beside_the_body()
@@ -1404,8 +1508,6 @@ class TestNothingLandsBehindTheBolt:
 class TestWhatItLeavesBehind:
     def _let_out(self, species: str):
         """An occupant of *species*, just let out into a vented room."""
-        from dataclasses import replace
-
         from game.seals import occupy
 
         engine, _ = _aboard_with(story=QUARANTINE)
@@ -1444,6 +1546,29 @@ class TestWhatItLeavesBehind:
         (young,) = [e for e in engine.game_map.entities if id(e) not in before]
         assert is_immune(young, "vacuum") and not _can_be_dragged(young)
         assert _occupants(engine) == [mother]
+
+    @staticmethod
+    def _rivals_of_a_drone_let_out(community, *, returning: bool) -> set[str]:
+        from game.seals import occupy
+
+        options = {"loc_type": "derelict", "depth": 4, "community": community.name}
+        game_map, rooms, _ = generate_dungeon(120, 42, seed=3, sealed=True, **options)
+        game_map.seal = replace(game_map.seal, occupant="Security Drone")
+        game_map.tiles[game_map.seal.door] = tile_types.door_open
+        occupy(game_map, random.Random(0))
+        if returning:
+            respawn_creatures(game_map, rooms, seed=1, **options)
+        (drone,) = [e for e in game_map.entities if e.ai and e.ai_config.get("sealed_in")]
+        return set(drone.ai_config.get("rivals") or ())
+
+    @pytest.mark.parametrize("returning", [False, True])
+    def test_it_takes_sides_like_everything_else_aboard(self, returning):
+        """A drone shot at by pirates shoots back, though it was not there when they fell out."""
+        fought_over = next(c for c in COMMUNITIES["derelict"] if c.sides and "Security Drone" in c.members)
+        quiet = next(c for c in COMMUNITIES["derelict"] if c.sides is None)
+        (enemies,) = [side for side in fought_over.sides if "Security Drone" not in side]
+        assert self._rivals_of_a_drone_let_out(fought_over, returning=returning) == set(enemies)
+        assert self._rivals_of_a_drone_let_out(quiet, returning=returning) == set()
 
     def test_an_ordinary_slime_still_needs_air(self):
         from game.creatures import is_immune, split
@@ -1489,8 +1614,6 @@ class TestHonestWords:
         assert not [t.meaning for t in TRACES if "power to that room" in t.meaning]
 
     def test_a_quiet_ship_is_not_said_to_be_quiet_behind_its_doors(self):
-        from data.enemies import COMMUNITIES
-
         for community in COMMUNITIES["derelict"]:
             if community.peaceful:
                 assert "corridors" in community.report

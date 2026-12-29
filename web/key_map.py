@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+from typing import Any
 
 
 @dataclass
@@ -101,3 +102,33 @@ def _build_map() -> dict[str, int]:
 
 
 BROWSER_TO_KEYSYM: dict[str, int] = _build_map()
+
+
+class KeyReader:
+    """Turns the key messages of one browser into events.
+
+    A key is let go of as whatever it was pressed as. Going by the character
+    would lose the release on layouts where, say, "." is Shift and ";": with
+    Shift up first, it is a ";" that is let go of.
+    """
+
+    def __init__(self) -> None:
+        self._down: dict[str, int] = {}  # physical key -> what it was pressed as
+
+    def read(self, message: dict[str, Any]) -> WebKeyEvent | None:
+        """The event *message* tells of, or None for a key the game has no use for."""
+        code, what = message.get("code", ""), message.get("type", "keydown")
+        repeat = bool(message.get("repeat", False))
+        sym = BROWSER_TO_KEYSYM.get(code if code.startswith("Numpad") else message.get("key", ""))
+        if what == "keyup":
+            sym = self._down.pop(code, sym)
+        elif repeat:
+            sym = self._down.get(code, sym)
+        elif sym is None:
+            self._down.pop(code, None)
+        else:
+            self._down[code] = sym
+        if sym is None:
+            return None
+        mod = mod_flags(**{name: bool(message.get(name, False)) for name in ("shift", "ctrl", "alt", "meta")})
+        return WebKeyEvent(sym=sym, mod=mod, type=what, repeat=repeat)

@@ -81,21 +81,22 @@ class KeyRouter:
 
     A key pressed with Ctrl, Alt or the system key held is a shortcut meant
     for the browser or the window, and so are its repeats and its release,
-    whichever of the two keys the player lets go of first. A release counts
-    only if its press did: with a modifier held, a browser may report the
-    press as some other character, or not at all.
+    whichever of the two keys the player lets go of first. A repeat or a
+    release counts only if the press did: with a modifier held, a browser may
+    report the press as some other character, or not at all, and a key can be
+    down already when the page connects.
 
     A key held down while the screen changes was held for the one before. It
     does nothing on the next until it is pressed afresh, or walking up to the
     helm would steer the ship and answering a question would walk the player off.
+    What counts as a screen is up to the caller: anything that compares equal is the same one.
 
     A key that acts when let go of does so with the modifiers it was pressed
     with, so that Shift+Q works whichever of the two comes up first.
     """
 
     def __init__(self) -> None:
-        self._shortcuts: set[int] = set()
-        self._held: dict[int, int] = {}  # pressed on their own and not let go of yet, with their modifiers
+        self._held: dict[int, int] = {}  # pressed and not let go of yet, with their modifiers; never a shortcut
         self._stale: set[int] = set()  # held since an earlier screen
         self._screen: Any = None
 
@@ -103,24 +104,21 @@ class KeyRouter:
         """True if the game should act on *event*, which goes to *screen*."""
         import tcod.event
 
-        if screen is not self._screen:
+        if screen != self._screen:
             self._screen = screen
             self._stale = set(self._held)
         if not pressed:
             ours = event.sym in self._held
             if ours:
                 event.mod |= self._held.pop(event.sym)
-            self._shortcuts.discard(event.sym)
             self._stale.discard(event.sym)
             return ours and not is_move_key(event.sym)
         if event.mod & (tcod.event.Modifier.CTRL | tcod.event.Modifier.ALT | tcod.event.Modifier.GUI):
-            self._shortcuts.add(event.sym)
             self._held.pop(event.sym, None)
             return False
-        if event.sym in self._shortcuts | self._stale and getattr(event, "repeat", False):
-            return False  # still the same press
-        # The release may never have come: a shortcut can take the focus away.
-        self._shortcuts.discard(event.sym)
+        if getattr(event, "repeat", False):
+            return event.sym in self._held.keys() - self._stale and is_move_key(event.sym)
+        # Pressed afresh, even if its release never came: a shortcut can take the focus away.
         self._stale.discard(event.sym)
         self._held[event.sym] = event.mod
         return is_move_key(event.sym)

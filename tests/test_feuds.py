@@ -93,7 +93,8 @@ class TestTakingSides:
         game_map.entities = [e for e in game_map.entities if not e.ai]
         for x, name in ((1, ours[0]), (2, theirs[0])):
             game_map.entities.append(build_enemy(enemy_by_name(name), x, 1, random.Random(0)))
-        take_sides(game_map, community)
+        game_map.community = community
+        take_sides(game_map)
         one, other = [e for e in game_map.entities if e.ai]
         assert other.ai_config["species"] in one.ai_config["rivals"]
         assert one.ai_config["species"] in other.ai_config["rivals"]

@@ -493,15 +493,16 @@ class TestEveryDeathIsTheSame:
         game_map = make_arena(20, 20)
         player = Entity(x=2, y=2, name="Player", fighter=Fighter(20, 20, 0, 1))
         pair = [build_enemy(enemy_by_name("Breacher"), x, 10, random.Random(0)) for x in (10, 11)]
-        for breacher in pair:
-            breacher.fighter.hp = 0
+        for breacher, hp in zip(pair, (0, 1), strict=True):  # the first to go finishes the other
+            breacher.fighter.hp = hp
             breacher.inventory = [build_item_entity(MEDKIT)]
         game_map.entities += [player, *pair]
         engine = MockEngine(game_map, player)
         _process_decompression(engine)
         assert [e.name for e in game_map.entities if e.item] == ["Med-kit"] * 2
         assert not any(b in game_map.entities for b in pair)
-        assert sum("crushed" in text for text, _ in engine.message_log.messages) == 2
+        assert sum("detonates" in text for text, _ in engine.message_log.messages) == 2
+        assert sum("crushed" in text for text, _ in engine.message_log.messages) == 1
 
     def test_lost_to_space_it_leaves_no_blood_and_harms_nobody(self):
         from game.turn import lose_to_space

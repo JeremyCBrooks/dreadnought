@@ -473,7 +473,10 @@ class InvestigateAction(Action):
         from game.seals import can_probe, learn_from_probe, threat_in_sight
 
         if not can_probe(engine.game_map, entity.x, entity.y):
-            engine.message_log.add_message("There is nothing more to learn here.", DARK_GRAY)
+            if self.unfinished:
+                engine.message_log.add_message("You are dragged away before you can finish.", WARNING)
+            else:
+                engine.message_log.add_message("There is nothing more to learn here.", DARK_GRAY)
             return 0
         if threat := threat_in_sight(engine):
             engine.message_log.add_message(f"Not now: the {threat.name} is in sight.", WARNING)

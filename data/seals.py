@@ -213,13 +213,14 @@ PROBES: tuple[ProbeForm, ...] = (
 )
 
 # What a scan says of the room, by what is in it: a basic scanner only tells something from nothing.
+_NOT_JUST_CRATES = "The scan shows something in the sealed room besides what is stored there, but cannot place it."
 BASIC_READINGS: dict[str, str] = {
-    ALIVE: "The scan shows something in the sealed room.",
-    MOVING: "The scan shows something in the sealed room.",
+    ALIVE: _NOT_JUST_CRATES,
+    MOVING: _NOT_JUST_CRATES,
     NOTHING: "The scan shows nothing in the sealed room but what is stored there.",
 }
 FULL_READINGS: dict[str, str] = {
-    ALIVE: "The scan shows something alive in the sealed room.",
-    MOVING: "The scan shows something moving in the sealed room. It has no life signs.",
+    ALIVE: "The scan shows something alive in the sealed room, but cannot place it.",
+    MOVING: "The scan shows something moving in the sealed room, but cannot place it. It has no life signs.",
     NOTHING: "The scan shows nothing in the sealed room but what is stored there.",
 }

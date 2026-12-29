@@ -10,11 +10,13 @@ from game.environment import (
     CLING_DAMAGE,
     apply_environment_tick,
     apply_environment_tick_entity,
+    bfs_toward_breach,
+    exposure_next_turn,
     process_decompression_step,
     trigger_decompression,
 )
 from game.epitaph import epitaph, hurt_player, kill_player
-from game.hazards import apply_dot_effects
+from game.hazards import apply_dot_effects, sickness_next_turn
 
 if TYPE_CHECKING:
     from engine.game_state import Engine
@@ -58,6 +60,13 @@ def advance_turn(engine: Engine) -> str | None:
     return None
 
 
+def certain_harm(engine: Engine) -> int:
+    """HP that the next turn will cost a player who stays put, whatever else happens in it."""
+    import debug
+
+    return 0 if debug.GOD_MODE else exposure_next_turn(engine) + sickness_next_turn(engine)
+
+
 def lose_to_space(engine: Engine, entity: Entity) -> None:
     """Kill and remove an entity that drifted off the map or into a hull.
 
@@ -80,9 +89,12 @@ def _process_decompression(engine: Engine) -> None:
     if pending:
         game_map.pull_directions = trigger_decompression(engine, pending["breach_sources"], pending["newly_exposed"])
         game_map.pending_decompression = None
+    elif game_map.pull_directions is not None:
+        # A hole may have been patched since, or a door shut: whatever is still open is where the air goes now.
+        game_map.pull_directions, _ = bfs_toward_breach(game_map, game_map.vacuum_sources())
 
     pull_dirs = game_map.pull_directions
-    if pull_dirs:
+    if pull_dirs is not None:
         for entity in list(game_map.entities):
             if entity.decompression_moves > 0 and "vacuum" not in game_map.get_hazards_at(entity.x, entity.y):
                 entity.decompression_moves = 0  # the hole was sealed, or a door shut: there is air here again

@@ -68,6 +68,12 @@ class TestCargoIsLaidOutInTheHold:
                 assert engine.ship._is_own_tile(item.x, item.y), f"seed {seed}"
                 assert chebyshev(item.x, item.y, middle.x, middle.y) <= 8, f"seed {seed}"
 
+    def test_more_than_the_ship_can_hold_does_not_spill_into_the_craft_docked_with_it(self):
+        for seed in (1, 2):
+            engine, cargo = self._aboard(seed, 400, docked=True)
+            assert cargo
+            assert all(engine.ship._is_own_tile(item.x, item.y) for item in cargo), f"seed {seed}"
+
     def test_none_lies_where_it_would_be_in_the_way(self):
         in_the_way = {
             _tile_id(t)
@@ -194,6 +200,39 @@ class TestWhatIsUnderfoot:
             engine.current_state.ev_key(engine, FakeEvent(K.ESCAPE))
         assert engine.player.inventory == []
         assert self._says_medkit(state)
+
+
+class TestTheDeckDescription:
+    def _flavour(self, state) -> str:
+        return state._ground_lines[0][0]
+
+    def test_it_stays_the_same_while_the_player_stands_there(self):
+        engine, _ = new_game(1)
+        state = enter_mission(engine)
+        first = self._flavour(state)
+        for key in [K.PERIOD] * 12 + [K.X, K.ESCAPE] * 12:
+            state.ev_key(engine, FakeEvent(key))
+            if state._look_cursor is None:
+                assert self._flavour(state) == first
+
+    def test_it_changes_with_the_tile(self):
+        engine, _ = new_game(1)
+        state = enter_mission(engine)
+        for tile in (tile_types.door_open, tile_types.hull_breach):
+            engine.game_map.tiles[engine.player.x, engine.player.y] = tile
+            state._update_ground_underfoot(engine)
+            assert self._flavour(state) in tile_types.TILE_FLAVORS[_tile_id(tile)][1]
+
+    def test_another_tile_of_the_same_kind_can_say_something_else(self):
+        engine, _ = new_game(1)
+        state = enter_mission(engine)
+        said = set()
+        engine.game_map.tiles[1:30, 1] = tile_types.floor
+        for x in range(1, 30):
+            engine.player.x, engine.player.y = x, 1
+            state._update_ground_underfoot(engine)
+            said.add(self._flavour(state))
+        assert len(said) > 1
 
 
 class TestQuitting:

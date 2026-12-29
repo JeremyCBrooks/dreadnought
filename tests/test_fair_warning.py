@@ -293,8 +293,8 @@ class TestHoldingOn:
 
     def test_being_slammed_never_takes_more_than_its_limit(self):
         engine = _corridor()
-        rush_of_air(engine, (0, 1), moves=10)
         engine.game_map.tiles[4, 2] = tile_types.wall
+        rush_of_air(engine, (0, 1), moves=10)
         advance_turn(engine)
         assert engine.player.fighter.hp == 10 - MAX_SLAM_DAMAGE
 

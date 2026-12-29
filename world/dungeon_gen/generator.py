@@ -242,10 +242,10 @@ def respawn_creatures(
     """Remove all entities with AI (creatures) and spawn new ones in rooms[1:].
     Does not touch items or the map. Uses seed for deterministic placement if given.
     """
-    from game.seals import occupant_of, occupy
+    from game.seals import occupant_remains, occupy
 
     rng = random.Random(seed)
-    occupied = occupant_of(game_map) is not None
+    occupied = occupant_remains(game_map)
     for creature in [e for e in game_map.entities if e.ai]:
         _leave_behind_what_matters(creature, game_map)
     game_map.entities[:] = [e for e in game_map.entities if not e.ai]
@@ -301,6 +301,6 @@ def _populate_rooms(
             remaining=remaining,
             pool=pool,
         )
-    if chosen:
-        take_sides(game_map, chosen)
+    game_map.community = chosen
+    take_sides(game_map)
     acclimatise(game_map)

@@ -199,10 +199,10 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
     ways_out = {int(tile_types.airlock_floor["tile_id"]), int(tile_types.hull_breach["tile_id"])}
     standable = walkable(game_map)
     occupied = {(e.x, e.y) for e in game_map.entities}
-    # What an airlock opens onto, which plating over a room beside it would wall up.
-    beyond_airlocks = {
-        (x + dx, y + dy) for x, y in (a["exterior_door"] for a in game_map.airlocks) for dx, dy in CARDINALS
-    }
+    # What an airlock or a breach opens onto, which plating over a room beside it would wall up.
+    ways_into_space = [*(airlock["exterior_door"] for airlock in game_map.airlocks), *game_map.hull_breaches]
+    beyond = {(x + dx, y + dy) for x, y in ways_into_space for dx, dy in CARDINALS}
+    patches = _patches(game_map)
     sites: list[_Site] = []
     for x, y in np.argwhere(tile_ids == int(tile_types.door_closed["tile_id"])).tolist():
         door = (x, y)
@@ -220,10 +220,21 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
             continue
         if any(int(tile_ids[tile]) in ways_out for tile in inside):
             continue
-        if any((i + dx, j + dy) in beyond_airlocks for i, j in inside for dx, dy in NEIGHBOURS_8):
+        if any((i + dx, j + dy) in beyond for i, j in inside for dx, dy in NEIGHBOURS_8):
+            continue
+        if patches and patches <= inside:
             continue
         sites.append(_Site(door, corridor[0], shut_in[0], inside))
     return sites
+
+
+def _patches(game_map: GameMap) -> set[Pos]:
+    """Where something to patch the hull with is: a captive may need one before the door is opened."""
+    return {
+        (e.x, e.y)
+        for e in game_map.entities
+        if e.fighter is None and ((e.interactable or {}).get("loot") or e.item or {}).get("type") == _KEPT_OUT
+    }
 
 
 def _span(low: int, high: int) -> range:

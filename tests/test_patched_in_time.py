@@ -87,3 +87,26 @@ def test_it_does_not_stop_while_another_hole_is_open():
     engine.game_map.seal_hull_breach(*BREACH, tile_types.wall)
     _process_decompression(engine)
     assert engine.player.x > 2
+
+
+def test_patching_the_nearer_of_two_holes_turns_the_rush_towards_the_other():
+    """A corridor between two holes, x = 1 and x = 13: the player is dragged left until that one is sealed."""
+    near, far = (1, 1), (13, 1)
+    game_map = GameMap(15, 3)
+    game_map.tiles[:] = tile_types.wall
+    game_map.tiles[2:13, 1] = tile_types.floor
+    for hole, beyond in ((near, (0, 1)), (far, (14, 1))):
+        game_map.tiles[hole] = tile_types.hull_breach
+        game_map.tiles[beyond] = tile_types.space
+        game_map.hull_breaches.append(hole)
+    game_map.has_space = True
+    player = Entity(x=6, y=1, name="Player", blocks_movement=True, fighter=Fighter(10, 10, 0, 1))
+    game_map.entities.append(player)
+    game_map._vacuum_baseline_set = True  # the air is still there: both holes have only just opened
+    engine = MockEngine(game_map, player, environment={"vacuum": 1})
+    _process_decompression(engine)
+    assert player.x == 3 and player.decompression_moves > 0
+    game_map.seal_hull_breach(*near, tile_types.wall)
+    _process_decompression(engine)
+    assert player.x > 3
+    assert player.fighter.hp == 10, "slammed into the patch"

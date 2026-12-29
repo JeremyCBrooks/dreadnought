@@ -79,6 +79,8 @@ class TacticalState(State):
         self._visible_enemies: list = []
         self._enemy_cycle_index: int = 0
         self._ground_lines: list[tuple[str, Color]] = []
+        # The tile last stood on (x, y, tile id), and the words picked for it.
+        self._underfoot: tuple[tuple[int, int, int], str] | None = None
         self._layout: SimpleNamespace | None = None
         self._drift_timer: float = 0.0
         # Death fade-out state
@@ -406,10 +408,10 @@ class TacticalState(State):
         self.location.consumed_entities = sorted(altered.union(missing_entity_indices(pristine, engine.game_map)))
         self.location.scanned_entities = scanned_entity_indices(pristine)
         if engine.game_map.seal is not None:
-            from game.seals import is_shut, occupant_of
+            from game.seals import is_shut, occupant_remains
 
             self.location.seal_findings = sorted(engine.game_map.seal_findings)
-            self.location.seal_settled = not is_shut(engine.game_map) and occupant_of(engine.game_map) is None
+            self.location.seal_settled = not is_shut(engine.game_map) and not occupant_remains(engine.game_map)
 
     @staticmethod
     def _bring_salvage_home(engine: Engine, player: Entity) -> None:
@@ -520,6 +522,17 @@ class TacticalState(State):
     def needs_animation(self) -> bool:
         return self._death_cause is not None
 
+    @property
+    def key_mode(self) -> str | None:
+        """What the player is being asked for, or is pointing at, in place of the usual keys."""
+        modes = {
+            "direction": self._interact_pending,
+            "scanner": self._scan_pending is not None,
+            "target": self._ranged_cursor is not None,
+            "look": self._look_cursor is not None,
+        }
+        return next((mode for mode, active in modes.items() if active), None)
+
     # ------------------------------------------------------------------
     # Input
     # ------------------------------------------------------------------
@@ -617,6 +630,8 @@ class TacticalState(State):
 
     def act(self, engine: Engine, action: Any) -> None:
         """Have the player perform *action*, with everything that follows from it."""
+        from game.turn import certain_harm
+
         old_x, old_y = engine.player.x, engine.player.y
         fighter, hp = engine.player.fighter, engine.player.fighter.hp
         consumed = action.perform(engine, engine.player)
@@ -625,8 +640,8 @@ class TacticalState(State):
         # Work that takes several turns goes on until it is done, or something puts a stop to it.
         while action.unfinished and engine.current_state is self and self._death_cause is None:
             hp, lost = fighter.hp, hp - fighter.hp
-            if hp <= lost:
-                engine.message_log.add_message("You break off: another turn like that would kill you.", WARNING)
+            if hp <= max(lost, certain_harm(engine)):
+                engine.message_log.add_message("You break off: another turn of this would kill you.", WARNING)
                 break
             consumed = action.perform(engine, engine.player)
             if not consumed:
@@ -964,10 +979,12 @@ class TacticalState(State):
         gm = engine.game_map
         p = engine.player
 
-        tid = int(gm.tiles["tile_id"][p.x, p.y])
-        from world.tile_types import describe_tile
+        here = (p.x, p.y, int(gm.tiles["tile_id"][p.x, p.y]))
+        if self._underfoot is None or self._underfoot[0] != here:
+            from world.tile_types import describe_tile
 
-        _, flavor = describe_tile(tid, biome=gm.biome)
+            self._underfoot = here, describe_tile(here[2], biome=gm.biome)[1]
+        flavor = self._underfoot[1]
 
         lines: list[tuple[str, Color]] = [(flavor, (140, 140, 160))]
         for item in gm.get_items_at(p.x, p.y):

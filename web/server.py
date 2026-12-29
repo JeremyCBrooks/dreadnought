@@ -19,7 +19,7 @@ from web import db, game_manager
 from web.auth import _cookies_secure, limiter
 from web.auth import router as auth_router
 from web.chat import router as chat_router
-from web.key_map import BROWSER_TO_KEYSYM, WebKeyEvent, mod_flags
+from web.key_map import KeyReader
 
 _log = logging.getLogger(__name__)
 
@@ -205,25 +205,12 @@ async def game_session(ws: WebSocket) -> None:
         # Starlette ≥1.0 swallows WebSocketDisconnect inside iter_json(), so
         # the async-for exits normally on disconnect.  Use finally so the
         # sentinel always reaches run_async regardless of how the loop ends.
+        keys = KeyReader()
         try:
             async for msg in ws.iter_json():
-                code_str = msg.get("code", "")
-                key_str = code_str if code_str.startswith("Numpad") else msg.get("key", "")
-                sym = BROWSER_TO_KEYSYM.get(key_str)
-                if sym is None:
-                    continue
-                event = WebKeyEvent(
-                    sym=sym,
-                    mod=mod_flags(
-                        shift=msg.get("shift", False),
-                        ctrl=msg.get("ctrl", False),
-                        alt=msg.get("alt", False),
-                        meta=msg.get("meta", False),
-                    ),
-                    type=msg.get("type", "keydown"),
-                    repeat=bool(msg.get("repeat", False)),
-                )
-                await input_queue.put(event)
+                event = keys.read(msg)
+                if event is not None:
+                    await input_queue.put(event)
         finally:
             await input_queue.put(None)
 

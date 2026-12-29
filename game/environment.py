@@ -71,7 +71,7 @@ def drags_out(game_map: GameMap, door: tuple[int, int], standing: tuple[int, int
     return standing in distance
 
 
-def _bfs_toward_breach(
+def bfs_toward_breach(
     game_map: GameMap,
     sources: list[tuple[int, int]],
     max_distance: int | None = None,
@@ -163,7 +163,7 @@ def trigger_decompression(
     vacuum_overlay = game_map.hazard_overlays.get("vacuum")
 
     # Pull directions: unlimited BFS from breach through all walkable tiles
-    pull_dirs, breach_dist = _bfs_toward_breach(game_map, breach_sources)
+    pull_dirs, breach_dist = bfs_toward_breach(game_map, breach_sources)
 
     # Range limiting: BFS from pressure boundary into pressurized side
     boundary = _find_pressure_boundary(game_map, newly_exposed, vacuum_overlay)
@@ -332,6 +332,25 @@ def _exposure(hazard_type: str, suit: Suit) -> str:
     return f"{cause} in {with_article(suit.name)}, which {lacks}"
 
 
+def _hazards_here(engine: Engine) -> list[str]:
+    """The hazards that do damage where the player stands."""
+    engine.game_map.recalculate_hazards()
+    return [
+        hazard_type
+        for hazard_type, severity in (engine.environment or {}).items()
+        if hazard_type not in NON_DAMAGING_HAZARDS
+        and severity > 0
+        and _affects_tile(engine.game_map, hazard_type, engine.player.x, engine.player.y)
+    ]
+
+
+def exposure_next_turn(engine: Engine) -> int:
+    """HP that apply_environment_tick is about to take from a player who stays where they are."""
+    if engine.suit is None:
+        return 0
+    return sum(not engine.suit.has_protection(hazard_type) for hazard_type in _hazards_here(engine))
+
+
 def apply_environment_tick(engine: Engine) -> None:
     """Apply one turn of environment effects to the player.
 
@@ -340,26 +359,13 @@ def apply_environment_tick(engine: Engine) -> None:
     """
     if not engine.player or not engine.player.fighter:
         return
-    env = engine.environment
     suit = engine.suit
-    if not env or not suit:
+    if not engine.environment or not suit:
         return
-
-    # Ensure overlays are up-to-date
-    engine.game_map.recalculate_hazards()
-
-    px, py = engine.player.x, engine.player.y
 
     import debug
 
-    for hazard_type, severity in env.items():
-        if hazard_type in NON_DAMAGING_HAZARDS:
-            continue
-        if severity <= 0:
-            continue
-        if not _affects_tile(engine.game_map, hazard_type, px, py):
-            continue
-
+    for hazard_type in _hazards_here(engine):
         if debug.DISABLE_OXYGEN:
             if suit.has_protection(hazard_type):
                 continue

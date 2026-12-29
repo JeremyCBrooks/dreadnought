@@ -17,7 +17,7 @@ from game.entity import Entity
 from game.factories import build_enemy
 from game.helpers import find_drop_tile
 from game.interdiction import current_interdiction, resolve_if_cleared, tile_in_player_ship_region
-from tests.conftest import enter_ship, make_heal_item, new_game
+from tests.conftest import enter_mission, enter_ship, make_heal_item, new_game
 from tests.test_pirate_wreck import (
     _CORE_ID,
     _boarded_game,
@@ -31,7 +31,7 @@ from tests.test_pirate_wreck import (
 from ui.game_over_state import GameOverState
 from ui.strategic_state import StrategicState
 from ui.tactical_state import TacticalState
-from web.save_load import dict_to_engine, engine_to_dict
+from web.save_load import dict_to_engine, engine_to_dict, make_death_save_dict
 from world import tile_types
 from world.galaxy import Location
 
@@ -541,3 +541,27 @@ class TestDriftingOff:
         engine = self._adrift()
         engine.player.drifting = False
         assert isinstance(_reload(engine).current_state, StrategicState)
+
+
+class TestADeathThatIsStillFadingOut:
+    """Whatever moment the server stops at, the player reads what they would have read had it gone on."""
+
+    @staticmethod
+    def _dying(how: str):
+        engine, _ = new_game(1)
+        state = enter_mission(engine)
+        if how == "drifting":
+            engine.player.drifting = True
+        else:
+            state._handle_player_death(engine, "Mauled by a Feral Hound.")
+        return engine
+
+    @pytest.mark.parametrize("how", ["killed", "drifting"])
+    def test_it_loads_as_a_death_not_as_a_failed_mission(self, how):
+        screen = _reload(self._dying(how)).current_state
+        assert isinstance(screen, GameOverState)
+        assert (screen.title, screen.victory) == ("YOU DIED", False)
+        assert screen.cause
+
+    def test_a_mission_ended_by_the_player_is_still_a_failed_mission(self):
+        assert _load(make_death_save_dict()).current_state.title == "MISSION FAILED"

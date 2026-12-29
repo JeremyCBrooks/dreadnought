@@ -4,7 +4,7 @@ import numpy as np
 
 from game.entity import Entity, Fighter
 from game.environment import (
-    _bfs_toward_breach,
+    bfs_toward_breach,
     process_decompression_step,
     trigger_decompression,
 )
@@ -67,7 +67,7 @@ class TestBfsTowardBreach:
         ]
         gm = _make_map(layout)
         sources = [(5, 1)]
-        pull, _ = _bfs_toward_breach(gm, sources)
+        pull, _ = bfs_toward_breach(gm, sources)
         # Tile at (4,1) should pull right toward breach at (5,1)
         assert pull[(4, 1)] == (1, 0)
         assert pull[(3, 1)] == (1, 0)
@@ -85,7 +85,7 @@ class TestBfsTowardBreach:
         ]
         gm = _make_map(layout)
         sources = [(2, 3)]
-        pull, _ = _bfs_toward_breach(gm, sources)
+        pull, _ = bfs_toward_breach(gm, sources)
         # (3,3) should pull left toward breach
         assert pull[(3, 3)] == (-1, 0)
         # (3,2) should pull down toward (3,3)
@@ -104,7 +104,7 @@ class TestBfsTowardBreach:
         gm.has_space = True
 
         sources = [(16, 0)]
-        pull, _ = _bfs_toward_breach(gm, sources, max_distance=5)
+        pull, _ = bfs_toward_breach(gm, sources, max_distance=5)
         # Within range
         assert (15, 0) in pull
         assert (11, 0) in pull
@@ -122,7 +122,7 @@ class TestBfsTowardBreach:
         gm.has_space = True
 
         sources = [(0, 0), (6, 0)]
-        pull, _ = _bfs_toward_breach(gm, sources)
+        pull, _ = bfs_toward_breach(gm, sources)
         # Middle tile (3,0) equidistant - BFS finds first source queued
         # Left tiles should pull left
         assert pull[(1, 0)] == (-1, 0)
@@ -274,7 +274,7 @@ class TestProcessDecompressionStep:
         entity = Entity(x=1, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(9, 1)])
+        pull, _ = bfs_toward_breach(gm, [(9, 1)])
         entity.decompression_moves = 9
 
         process_decompression_step(gm, entity, pull)
@@ -297,7 +297,7 @@ class TestProcessDecompressionStep:
         entity = Entity(x=1, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(11, 1)])
+        pull, _ = bfs_toward_breach(gm, [(11, 1)])
         entity.decompression_moves = 9
 
         process_decompression_step(gm, entity, pull)
@@ -320,7 +320,7 @@ class TestProcessDecompressionStep:
         entity = Entity(x=1, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(3, 1)])
+        pull, _ = bfs_toward_breach(gm, [(3, 1)])
         entity.decompression_moves = 9
         entity.decompression_direction = (1, 0)
 
@@ -343,7 +343,7 @@ class TestProcessDecompressionStep:
         entity = Entity(x=2, y=2, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(4, 3)])
+        pull, _ = bfs_toward_breach(gm, [(4, 3)])
         entity.decompression_moves = 3
 
         process_decompression_step(gm, entity, pull)
@@ -365,7 +365,7 @@ class TestProcessDecompressionStep:
         entity = Entity(x=1, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(2, 1)])
+        pull, _ = bfs_toward_breach(gm, [(2, 1)])
         entity.decompression_moves = 9
 
         process_decompression_step(gm, entity, pull)
@@ -385,7 +385,7 @@ class TestProcessDecompressionStep:
         entity = Entity(x=1, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(5, 1)])
+        pull, _ = bfs_toward_breach(gm, [(5, 1)])
         entity.decompression_moves = 9
 
         process_decompression_step(gm, entity, pull)
@@ -404,7 +404,7 @@ class TestProcessDecompressionStep:
         player = Entity(x=1, y=1, name="Player", fighter=Fighter(3, 10, 0, 1))
         gm.entities.append(player)
 
-        pull, _ = _bfs_toward_breach(gm, [(3, 1)])
+        pull, _ = bfs_toward_breach(gm, [(3, 1)])
         player.decompression_moves = 9
         player.decompression_direction = (1, 0)
 
@@ -515,7 +515,7 @@ class TestPendingDecompression:
         entity = Entity(x=1, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(3, 1)])
+        pull, _ = bfs_toward_breach(gm, [(3, 1)])
         entity.decompression_moves = 9
         entity.decompression_direction = (1, 0)
 
@@ -543,7 +543,7 @@ class TestPendingDecompression:
         entity = Entity(x=2, y=1, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(2, 1)])
+        pull, _ = bfs_toward_breach(gm, [(2, 1)])
         entity.decompression_moves = 9
         entity.decompression_direction = (1, 0)  # original pull direction
 
@@ -573,7 +573,7 @@ class TestPendingDecompression:
         entity = Entity(x=2, y=2, name="Drone", fighter=Fighter(10, 10, 0, 1))
         gm.entities.append(entity)
 
-        pull, _ = _bfs_toward_breach(gm, [(2, 2)])
+        pull, _ = bfs_toward_breach(gm, [(2, 2)])
         entity.decompression_moves = 9
         entity.decompression_direction = (-1, 0)  # original approach from right
 
@@ -771,7 +771,7 @@ class TestDecompressionCleanup:
         # but wall at (4,1) blocks them
         enemy.decompression_moves = 5
         enemy.decompression_direction = (1, 0)
-        pull, _ = _bfs_toward_breach(gm, [(5, 1)])
+        pull, _ = bfs_toward_breach(gm, [(5, 1)])
         process_decompression_step(gm, enemy, pull)
 
         # Enemy should be dead from wall impact
@@ -809,7 +809,7 @@ class TestDecompressionCleanup:
 
         bot.decompression_moves = 5
         bot.decompression_direction = (1, 0)
-        pull, _ = _bfs_toward_breach(gm, [(5, 1)])
+        pull, _ = bfs_toward_breach(gm, [(5, 1)])
         process_decompression_step(gm, bot, pull)
 
         assert bot.fighter.hp <= 0
