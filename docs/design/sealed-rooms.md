@@ -1,7 +1,7 @@
 # Sealed rooms: first version
 
-Status: steps 1 and 2 of the build order are built: navigation units, and the sealed door with its prize and
-nobody inside. The rest is proposed.
+Status: steps 1 to 3 of the build order are built. Captives (step 4) are not, so for now a door that shows
+something wants out always means a machine.
 
 Some derelicts have a side room bolted shut from the corridor side. No key is needed. The player has to
 work out why somebody shut it, then decide whether to open it, prepare first, or walk away.
@@ -45,7 +45,7 @@ three items are about 36% of the value.
 
 **The door.** A new tile, drawn as `H` so it does not rely on colour. It blocks sight, air and every
 creature. `e` offers three choices: listen, draw the bolt, or leave it, so nobody opens it by accident.
-(Until there is something to listen to, `e` draws the bolt, and asks first only where air would be lost.)
+The menu also lists everything found out so far.
 Drawing the bolt opens the door in one turn. From then on it is an ordinary door.
 
 ### The four stories
@@ -59,8 +59,10 @@ Drawing the bolt opens the door in one turn. From then on it is an ordinary door
 
 The prize is the same in all four. Occupants by distance from home:
 
-- **Quarantine:** Vent Lurker or Feral Hound; Acid Slime from depth 1; Brood Mother from depth 2.
-- **Malfunction:** Bot or Security Drone; Demolition Drone from depth 1; Arc Wraith or Warden from depth 2.
+- **Quarantine:** Vent Lurker or Feral Hound; Vent Lurker or Acid Slime from depth 1; Acid Slime, Brood Mother
+  or Shade from depth 2.
+- **Malfunction:** Bot or Security Drone; Security or Demolition Drone from depth 1; Warden, Arc Wraith or
+  Demolition Drone from depth 2.
 - **Captive:** only in rooms with air. A person gives one item from two jumps deeper, once, if they live.
   A cat joins the crew as cats already do.
 
@@ -128,7 +130,8 @@ terminal entry. A test checks every form against the stories it claims to fit.
 
 Of the rooms measured, about 80% hold air behind a door onto an airless corridor. Opening the door vents the room.
 
-- **Hostile occupants never need air.** Otherwise the best play is always to open the door and wait.
+- **Hostile occupants never need air, and brace against the rush of it.** Otherwise the best play is always to
+  open the door and wait: a slam costs up to 3 HP, and most of them have 3-5.
 - **Captives do.** A person has 4 HP and a cat 2, and vacuum costs 1 HP a turn. Saving them means
   patching the corridor first, which takes 1-3 charges. A Hull Patch has 3.
 
@@ -197,7 +200,9 @@ not settled gets its occupant back.
 1. Move the nav unit. **Built** (`world/dungeon_gen/nav_unit.py`); still to be played.
 2. Sealed door and prize, with the Hoard story only. **Built** (`world/dungeon_gen/seals.py`): placement,
    saving and revisits work.
-3. Quarantine and Malfunction, with traces, look text, investigating and the scan.
+3. Quarantine and Malfunction, with traces, look text, investigating and the scan. **Built** (`data/seals.py`,
+   `game/seals.py`). Trading blows in the doorway costs 2-6 HP near home. From depth 2 a Warden wins such a
+   fight, but is slow enough to run from.
 4. Captives, air and the prompt.
 5. Playtest.
 

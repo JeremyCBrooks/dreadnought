@@ -10,14 +10,28 @@ import numpy as np
 import pytest
 import tcod.event
 
+from data.enemies import enemy_by_name
 from data.items import TRADE_VALUES
+from data.seals import (
+    CAPTIVE,
+    DOOR_CLUES,
+    HOARD,
+    MALFUNCTION,
+    PROBES,
+    QUARANTINE,
+    STORIES,
+    STORY_BY_NAME,
+    TRACES,
+)
 from engine.game_state import Engine
-from game.actions import BumpAction, ToggleDoorAction
+from engine.message_log import MessageLog
+from game.actions import BumpAction, InvestigateAction, ScanAction, ToggleDoorAction
 from game.entity import Entity, Fighter
 from game.helpers import is_diagonal_blocked, is_door_closed
 from game.turn import advance_turn
-from tests.conftest import FakeEvent, MockEngine, enter_ship, make_arena, make_creature, new_game
+from tests.conftest import FakeEvent, MockEngine, enter_ship, make_arena, make_creature, make_scanner, new_game
 from ui.caution_state import CautionState
+from ui.sealed_door_state import SealedDoorState
 from ui.tactical_state import TacticalState
 from web.save_load import dict_to_engine, engine_to_dict
 from world import tile_types
@@ -322,7 +336,7 @@ class TestDrawingTheBolt:
         assert _door(engine) == CLOSED
 
     def test_the_interact_key_finds_it(self):
-        assert (0, -1, "door") in TacticalState._adjacent_interact_dirs(_at_a_sealed_door())
+        assert (0, -1, "sealed") in TacticalState._adjacent_interact_dirs(_at_a_sealed_door())
 
     def test_venting_the_room_is_asked_about_first(self):
         engine = _at_a_sealed_door(corridor_air=False)
@@ -403,8 +417,11 @@ def _open_up(engine) -> None:
     if state._interact_pending:
         step = {(1, 0): K.RIGHT, (-1, 0): K.LEFT, (0, 1): K.DOWN, (0, -1): K.UP}
         state.ev_key(engine, FakeEvent(step[(x - engine.player.x, y - engine.player.y)]))
+    assert isinstance(engine.current_state, SealedDoorState)
+    engine.current_state.ev_key(engine, FakeEvent(K.O))
     if isinstance(engine.current_state, CautionState):
-        engine.current_state.ev_key(engine, FakeEvent(K.Y))
+        engine.current_state.ev_key(engine, FakeEvent(K.RETURN))
+    assert isinstance(engine.current_state, TacticalState)
 
 
 class TestInPlay:
@@ -464,3 +481,424 @@ class TestInPlay:
             engine = _reload(engine)
         _board(engine, name)
         assert _loot(_containers(engine.game_map)) == left
+
+
+# ---------------------------------------------------------------------------
+# Clues: what they say, and that they never lie
+# ---------------------------------------------------------------------------
+
+DANGEROUS, HARMLESS = {QUARANTINE, MALFUNCTION}, {CAPTIVE, HOARD}
+EVERY_STORY = DANGEROUS | HARMLESS
+
+
+class TestTheClueTables:
+    def test_every_door_clue_leaves_one_dangerous_story_and_one_harmless_one(self):
+        for clue in DOOR_CLUES:
+            assert len(clue.fits & DANGEROUS) == 1 and len(clue.fits & HARMLESS) == 1, clue.text
+
+    def test_there_is_a_choice_of_wording_for_every_clue(self):
+        for story in EVERY_STORY:
+            assert len([c for c in DOOR_CLUES if story in c.fits]) >= 3
+            assert {t.shape for t in TRACES if t.rules_out == story} == {"trail", "patch"}
+            assert {p.source for p in PROBES if p.rules_out == story} == {"body", "terminal", "listen"}
+
+    def test_what_a_scan_tells_apart(self):
+        readings = {name: STORY_BY_NAME[name].reading for name in EVERY_STORY}
+        assert readings[QUARANTINE] == readings[CAPTIVE]  # a scan alone never tells friend from foe
+        assert len({readings[QUARANTINE], readings[MALFUNCTION], readings[HOARD]}) == 3
+        for clue in DOOR_CLUES:
+            assert len({readings[story] for story in clue.fits}) == 2, "a full scan and the door settle it"
+
+    def test_occupants_suit_their_story(self):
+        for depth in range(7):
+            for species in STORY_BY_NAME[QUARANTINE].species_at(depth):
+                assert enemy_by_name(species).organic
+            for species in STORY_BY_NAME[MALFUNCTION].species_at(depth):
+                assert not enemy_by_name(species).organic
+            for story in (QUARANTINE, MALFUNCTION):
+                for species in STORY_BY_NAME[story].species_at(depth):
+                    creature = enemy_by_name(species)
+                    assert creature.min_depth <= depth and creature.temperament == "hostile"
+
+    def test_the_text_fits_the_screen(self):
+        texts = [c.text for c in DOOR_CLUES] + [p.finding for p in PROBES]
+        texts += [line for trace in TRACES for line in (trace.notice, trace.meaning)]
+        assert max(map(len, texts)) <= 110
+
+
+class TestCluesAboard:
+    def test_they_never_lie(self):
+        for seed, game_map, _, _ in _sealed_derelicts():
+            seal = game_map.seal
+            assert seal.story in seal.door_clue.fits, f"seed {seed}"
+            assert seal.trace.form.rules_out != seal.story, f"seed {seed}"
+            assert seal.probe.form.rules_out != seal.story, f"seed {seed}"
+
+    def test_the_trace_and_the_probe_rule_out_different_stories(self):
+        for seed, game_map, _, _ in _sealed_derelicts():
+            assert game_map.seal.trace.form.rules_out != game_map.seal.probe.form.rules_out, f"seed {seed}"
+
+    def test_every_story_told_turns_up(self):
+        told = Counter(game_map.seal.story for _, game_map, _, _ in _sealed_derelicts())
+        assert set(told) == {s.name for s in STORIES if s.weight}
+        assert min(told.values()) >= 4
+
+    def test_who_is_inside_suits_the_story(self):
+        for _, game_map, _, _ in _sealed_derelicts():
+            seal = game_map.seal
+            species = STORY_BY_NAME[seal.story].species_at(2)
+            assert seal.occupant in species if species else seal.occupant is None
+
+    def test_everything_to_find_can_be_walked_to(self):
+        for seed, game_map, _, exit_pos in _sealed_derelicts():
+            reach = _reach(game_map, exit_pos)
+            assert game_map.seal.trace.tiles and set(game_map.seal.trace.tiles) <= reach, f"seed {seed}"
+            spot = game_map.seal.probe.spot
+            if spot is not None:
+                assert spot in reach and spot != exit_pos, f"seed {seed}"
+                (thing,) = [e for e in game_map.entities if (e.x, e.y) == spot]
+                assert not thing.item and not thing.interactable and not thing.blocks_movement
+
+    def test_the_trace_leads_to_the_door(self):
+        for seed, game_map, _, _ in _sealed_derelicts():
+            x, y = game_map.seal.door
+            assert any(max(abs(tx - x), abs(ty - y)) == 1 for tx, ty in game_map.seal.trace.tiles), f"seed {seed}"
+
+    def test_they_show_on_the_deck(self):
+        plain = int(tile_types.floor["light"]["ch"])
+        for seed, game_map, _, _ in _sealed_derelicts():
+            form = game_map.seal.trace.form
+            shown = {chr(int(game_map.tiles["light"]["ch"][tile])) for tile in game_map.seal.trace.tiles}
+            assert shown & set(form.chars), f"seed {seed}"
+            assert shown <= {*form.chars, chr(plain)} or form.shape == "trail"
+
+
+# ---------------------------------------------------------------------------
+# Finding things out
+# ---------------------------------------------------------------------------
+
+
+def _log(engine) -> str:
+    return "\n".join(text for text, _ in engine.message_log.messages)
+
+
+def _look(engine, spot) -> str:
+    engine.game_map.explored[spot] = engine.game_map.visible[spot] = True
+    return "\n".join(text for text, _ in engine.game_map.describe_at(*spot))
+
+
+def _aboard_with(source: str | None = None, story: str | None = None, *, room_air: bool = False):
+    """Like _aboard_a_sealed_derelict, but with a particular thing to investigate or story behind the door."""
+    for i in range(400):
+        engine, _ = _shared_game()
+        location = Location(f"Hulk {i}", "derelict", environment={"vacuum": 1})
+        engine.galaxy.systems[engine.galaxy.home_system].locations.append(location)
+        _board(engine, location.name)
+        seal = engine.game_map.seal
+        fits = seal and source in (None, seal.probe.form.source) and story in (None, seal.story)
+        if fits and not (room_air and engine.game_map.airless_tiles()[tuple(seal.room.center)]):
+            _stand_outside(engine)
+            return engine, location.name
+        engine.pop_state()
+    pytest.fail(f"no sealed room with {source or story}")
+
+
+_GAME: list = []
+
+
+def _shared_game():
+    """One game for all the boarding above: making a galaxy is slow, and nothing there depends on it.
+
+    Whatever an earlier test did aboard a hulk is forgotten.
+    """
+    if not _GAME or _GAME[0][0].current_state is not _GAME[0][1]:
+        _GAME[:] = [new_game(1)]
+    engine, _ = _GAME[0]
+    home = engine.galaxy.systems[engine.galaxy.home_system]
+    home.locations[:] = [loc for loc in home.locations if not loc.name.startswith("Hulk")]
+    engine.area_cache.clear()
+    engine.message_log = MessageLog()
+    return _GAME[0]
+
+
+class TestNoticing:
+    def test_what_comes_into_view_is_mentioned_once(self):
+        engine, _ = _aboard_with()
+        seal = engine.game_map.seal
+        state = engine.current_state
+        for _ in range(3):
+            state.ev_key(engine, FakeEvent(K.PERIOD))
+        assert _log(engine).count(seal.trace.form.notice) == 1
+
+    def test_nothing_is_said_of_what_is_out_of_sight(self):
+        engine, _ = _shared_game()
+        location = Location("Hulk far away", "derelict", environment={"vacuum": 1})
+        engine.galaxy.systems[engine.galaxy.home_system].locations.append(location)
+        _board(engine, location.name)
+        seal = engine.game_map.seal
+        assert seal is not None
+        if not any(engine.game_map.visible[tile] for tile in seal.trace.tiles):
+            assert seal.trace.form.notice not in _log(engine)
+
+    def test_looking_at_the_trace_tells_what_it_means(self):
+        engine, _ = _aboard_with()
+        trace = engine.game_map.seal.trace
+        assert trace.form.meaning in _look(engine, trace.tiles[0])
+
+    def test_looking_at_a_decoration_names_it(self):
+        engine, _ = _aboard_with()
+        thing = next(e for e in engine.game_map.entities if e.name in ("Bunk", "Footlocker", "Seat", "Cargo Net"))
+        assert thing.name in _look(engine, (thing.x, thing.y))
+
+
+class TestTheDoorRemembers:
+    def test_at_first_it_shows_only_its_own_marks(self):
+        engine, _ = _aboard_with()
+        engine.game_map.seal_findings.clear()
+        seal, text = engine.game_map.seal, _look(engine, engine.game_map.seal.door)
+        assert seal.door_clue.text in text
+        assert seal.trace.form.meaning not in text and seal.probe.form.finding not in text
+
+    def test_it_lists_what_has_been_found(self):
+        engine, _ = _aboard_with(source="body")
+        seal = engine.game_map.seal
+        engine.current_state.ev_key(engine, FakeEvent(K.PERIOD))
+        engine.game_map.seal_findings.add("probe")
+        text = _look(engine, seal.door)
+        assert seal.trace.form.meaning in text and seal.probe.form.finding in text
+
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_it_still_does_on_a_later_visit(self, reloaded):
+        engine, name = _aboard_with(source="body")
+        engine.game_map.seal_findings |= {"trace", "probe"}
+        finding = engine.game_map.seal.probe.form.finding
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        _board(engine, name)
+        assert finding in _look(engine, engine.game_map.seal.door)
+
+
+def _go_beside(engine, spot) -> None:
+    reach = _reach(engine.game_map, engine.current_state.exit_pos)
+    beside = next(
+        (spot[0] + dx, spot[1] + dy)
+        for dx in (-1, 0, 1)
+        for dy in (-1, 0, 1)
+        if (dx or dy)
+        and (spot[0] + dx, spot[1] + dy) in reach
+        and engine.game_map.is_walkable(spot[0] + dx, spot[1] + dy)
+    )
+    engine.player.x, engine.player.y = beside
+    engine.game_map.invalidate_entity_index()
+    engine.game_map.update_fov(*beside)
+
+
+class TestInvestigating:
+    @pytest.mark.parametrize("source", ["body", "terminal"])
+    def test_a_thing_near_the_door_takes_three_turns(self, source):
+        engine, _ = _aboard_with(source=source)
+        probe = engine.game_map.seal.probe
+        _go_beside(engine, probe.spot)
+        turn = engine.turn_counter
+        dirs = [d for d in TacticalState._adjacent_interact_dirs(engine) if d[2] == "probe"]
+        assert dirs == [(probe.spot[0] - engine.player.x, probe.spot[1] - engine.player.y, "probe")]
+        engine.current_state.act(engine, InvestigateAction())
+        assert engine.turn_counter == turn + 3
+        assert probe.form.finding in _log(engine)
+
+    def test_there_is_nothing_more_to_learn_from_it_afterwards(self):
+        engine, _ = _aboard_with(source="body")
+        _go_beside(engine, engine.game_map.seal.probe.spot)
+        engine.current_state.act(engine, InvestigateAction())
+        assert not [d for d in TacticalState._adjacent_interact_dirs(engine) if d[2] == "probe"]
+
+    def test_listening_is_offered_at_the_door(self):
+        engine, _ = _aboard_with(source="listen")
+        state, turn = engine.current_state, engine.turn_counter
+        door = engine.game_map.seal.door
+        state._perform_interact(engine, door[0] - engine.player.x, door[1] - engine.player.y, "sealed")
+        assert any("Listen" in text for text, _ in engine.current_state.choices(engine))
+        engine.current_state.ev_key(engine, FakeEvent(K.L))
+        assert engine.current_state is state
+        assert engine.turn_counter == turn + 3
+        assert engine.game_map.seal.probe.form.finding in _log(engine)
+        assert int(engine.game_map.tiles["tile_id"][door]) == SEALED
+
+    def test_listening_is_not_offered_where_there_is_nothing_to_hear(self):
+        engine, _ = _aboard_with(source="body")
+        door = engine.game_map.seal.door
+        engine.current_state._perform_interact(engine, door[0] - engine.player.x, door[1] - engine.player.y, "sealed")
+        assert not any("Listen" in text for text, _ in engine.current_state.choices(engine))
+        engine.current_state.ev_key(engine, FakeEvent(K.L))
+        assert isinstance(engine.current_state, SealedDoorState)
+        engine.current_state.ev_key(engine, FakeEvent(K.ESCAPE))
+        assert int(engine.game_map.tiles["tile_id"][door]) == SEALED
+
+    def test_a_threat_in_sight_stops_it_and_nothing_is_lost(self):
+        engine, _ = _aboard_with(source="body")
+        probe = engine.game_map.seal.probe
+        _go_beside(engine, probe.spot)
+        foe = make_creature(x=engine.player.x, y=engine.player.y, name="Pirate", ai_config={"temperament": "hostile"})
+        foe.x, foe.y = next(
+            tile
+            for tile in _reach(engine.game_map, (engine.player.x, engine.player.y))
+            if engine.game_map.visible[tile]
+            and engine.game_map.is_walkable(*tile)
+            and 3 <= max(abs(tile[0] - engine.player.x), abs(tile[1] - engine.player.y))
+        )
+        engine.game_map.entities.append(foe)
+        engine.game_map.invalidate_entity_index()
+        turn = engine.turn_counter
+        engine.current_state.act(engine, InvestigateAction())
+        assert engine.turn_counter == turn
+        assert probe.form.finding not in _log(engine)
+        engine.game_map.entities.remove(foe)
+        engine.game_map.invalidate_entity_index()
+        engine.current_state.act(engine, InvestigateAction())
+        assert probe.form.finding in _log(engine)
+
+
+class TestScanning:
+    def _scan(self, engine, tier: int, scan_range: int = 14) -> None:
+        engine.game_map.update_fov(engine.player.x, engine.player.y)
+        assert ScanAction(scanner=make_scanner(tier=tier, scan_range=scan_range)).perform(engine, engine.player)
+
+    def test_it_investigates_everything_in_view_in_one_go(self):
+        for source in ("body", "listen"):
+            engine, _ = _aboard_with(source=source)
+            probe = engine.game_map.seal.probe
+            if probe.spot is not None:
+                _go_beside(engine, probe.spot)
+            self._scan(engine, tier=1)
+            assert probe.form.finding in _log(engine)
+
+    def test_what_is_out_of_view_keeps_its_secret(self):
+        engine, _ = _aboard_with(source="body")
+        probe = engine.game_map.seal.probe
+        engine.game_map.visible[:] = False
+        assert ScanAction(scanner=make_scanner(tier=3, scan_range=20)).perform(engine, engine.player)
+        assert probe.form.finding not in _log(engine)
+
+    @pytest.mark.parametrize(
+        ("story", "basic", "full"),
+        [
+            (QUARANTINE, "something in", "something alive"),
+            (MALFUNCTION, "something in", "something moving"),
+            (HOARD, "nothing in", "nothing in"),
+        ],
+    )
+    def test_how_much_comes_through_the_wall_depends_on_the_scanner(self, story, basic, full):
+        for tier, expected in ((1, basic), (2, full), (3, full)):
+            engine, _ = _aboard_with(story=story)
+            self._scan(engine, tier=tier)
+            assert expected in _log(engine)
+            if tier == 1:
+                assert "alive" not in _log(engine) and "life signs" not in _log(engine)
+            occupant = engine.game_map.seal.occupant
+            assert occupant is None or occupant not in _log(engine)
+
+    def test_a_room_out_of_range_is_not_read(self):
+        engine, _ = _aboard_with(story=QUARANTINE)
+        engine.player.x, engine.player.y = engine.current_state.exit_pos
+        self._scan(engine, tier=3, scan_range=3)
+        assert "sealed room" not in _log(engine)
+
+
+# ---------------------------------------------------------------------------
+# Who is inside
+# ---------------------------------------------------------------------------
+
+
+def _occupants(engine) -> list[Entity]:
+    return [e for e in engine.game_map.entities if e.ai and e.ai_config.get("sealed_in")]
+
+
+class TestTheOccupant:
+    def test_nobody_is_there_until_the_bolt_is_drawn(self):
+        engine, _ = _aboard_with(story=QUARANTINE)
+        inside = engine.game_map.seal.inside
+        assert not [e for e in engine.game_map.entities if e.ai]
+        _open_up(engine)
+        (occupant,) = _occupants(engine)
+        assert occupant.ai_config["species"] == engine.game_map.seal.occupant
+        assert (occupant.x, occupant.y) in inside | {engine.game_map.seal.door}
+
+    def test_a_hoard_is_only_a_hoard(self):
+        engine, _ = _aboard_with(story=HOARD)
+        _open_up(engine)
+        assert not _occupants(engine)
+
+    @pytest.mark.parametrize("story", [QUARANTINE, MALFUNCTION])
+    def test_letting_the_air_out_does_not_deal_with_it(self, story):
+        """Or the best play would always be to open the door and wait."""
+        from game.environment import apply_environment_tick_entity
+        from game.turn import _process_decompression
+
+        engine, _ = _aboard_with(story=story)
+        engine.player.fighter.hp = engine.player.fighter.max_hp = 500
+        engine.game_map.open_hull_breach(*_a_hull_tile_near(engine))
+        _open_up(engine)
+        (occupant,) = _occupants(engine)
+        engine.player.x, engine.player.y = engine.current_state.exit_pos
+        engine.game_map.invalidate_entity_index()
+        for _ in range(20):
+            _process_decompression(engine)
+            apply_environment_tick_entity(engine, occupant)
+        assert occupant.fighter.hp == occupant.fighter.max_hp
+
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_left_alive_it_is_still_in_there(self, reloaded):
+        engine, name = _aboard_with(story=MALFUNCTION)
+        species, inside = engine.game_map.seal.occupant, engine.game_map.seal.inside
+        _open_up(engine)
+        _occupants(engine)[0].fighter.hp = 1
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        location = next(loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.name == name)
+        engine.push_state(TacticalState(location=location, depth=2))
+        (occupant,) = _occupants(engine)
+        assert occupant.ai_config["species"] == species
+        assert (occupant.x, occupant.y) in inside
+        assert occupant.fighter.hp == occupant.fighter.max_hp
+
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_once_dead_it_stays_dead(self, reloaded):
+        from game.death import die
+
+        engine, name = _aboard_with(story=QUARANTINE)
+        _open_up(engine)
+        die(engine, _occupants(engine)[0])
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        location = next(loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.name == name)
+        engine.push_state(TacticalState(location=location, depth=2))
+        assert not _occupants(engine)
+
+    def test_the_warning_gives_nothing_away(self):
+        warnings = set()
+        for story in (QUARANTINE, MALFUNCTION, HOARD):
+            engine, _ = _aboard_with(story=story, room_air=True)
+            engine.game_map.open_hull_breach(*_a_hull_tile_near(engine))
+            engine.game_map.recalculate_hazards()
+            door = engine.game_map.seal.door
+            ToggleDoorAction(door[0] - engine.player.x, door[1] - engine.player.y).perform(engine, engine.player)
+            assert engine.screen_request is not None, story
+            warnings.add((engine.screen_request[1].title, engine.screen_request[1].lines))
+            engine.screen_request = None
+        assert len(warnings) == 1
+
+
+def _a_hull_tile_near(engine) -> tuple[int, int]:
+    """Where to hole the hull so that the player's side of the sealed door has no air, if it still has some."""
+    from world.dungeon_gen.hull import hull_breach_candidates
+
+    game_map = engine.game_map
+    corridor = _reach(game_map, (engine.player.x, engine.player.y))
+    return next(
+        (x, y)
+        for x, y in hull_breach_candidates(game_map, game_map.hull_tile)
+        if any((x + dx, y + dy) in corridor for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+    )

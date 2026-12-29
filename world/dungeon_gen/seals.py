@@ -12,26 +12,61 @@ import numpy as np
 
 from data.interactables import interactable_by_name
 from data.items import TRADE_VALUES
+from data.seals import DOOR_CLUES, PROBE_OBJECTS, PROBES, STORIES, TRACES, DoorClue, ProbeForm, Story, TraceForm
 from game.entity import Entity
 from world import tile_types
-from world.dungeon_gen.rooms import Pos, RectRoom
+from world.dungeon_gen.rooms import Pos, RectRoom, _near_exit
 from world.dungeon_gen.spawning import _make_interactable
 from world.game_map import GameMap
-from world.grid import CARDINALS, NEIGHBOURS_8, bfs, walkable
+from world.grid import CARDINALS, NEIGHBOURS_8, bfs, path_to, walkable
 
 # How many of the most valuable things aboard are kept in a sealed room.
 PRIZES = 3
 # Anything smaller is a cupboard, not a room.
 _MIN_TILES = 6
+# How many steps from the door a trail starts, and a body or a terminal is found.
+_TRAIL_STEPS = range(6, 10)
+_PROBE_STEPS = range(2, 6)
+
+
+@dataclass(frozen=True, slots=True)
+class Trace:
+    """Marks on the deck, and where they are."""
+
+    form: TraceForm
+    tiles: tuple[Pos, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Probe:
+    """Something to investigate, and where it is: nowhere in particular (None) if it is a sound behind the door."""
+
+    form: ProbeForm
+    spot: Pos | None
+
+
+@dataclass(frozen=True, slots=True)
+class _Site:
+    """A room that could be sealed: its door, the deck outside it, and every tile only reached through it."""
+
+    door: Pos
+    outside: Pos
+    room: RectRoom
+    inside: frozenset[Pos]
 
 
 @dataclass(frozen=True, slots=True)
 class Seal:
-    """A room behind a sealed door, and every tile that can only be reached through that door."""
+    """A sealed room: where it is, why it was sealed, who is in it, and what still shows it."""
 
     door: Pos
     room: RectRoom
-    inside: frozenset[Pos]
+    inside: frozenset[Pos]  # every tile that can only be reached through the door
+    story: str  # a data.seals.Story
+    occupant: str | None  # a species
+    door_clue: DoorClue
+    trace: Trace
+    probe: Probe
 
 
 def place_seal(
@@ -41,21 +76,85 @@ def place_seal(
     sealable: frozenset[str],
     wall_tile: np.ndarray,
     seed: int | None,
+    depth: int = 0,
 ) -> None:
     """Seal one of the *rooms* with a *sealable* label, if a single door cuts any of them off from the exit.
 
     Draws from its own random stream, and changes nothing about the place but
-    the door, the windows it could be seen through and which containers hold what.
+    the door, the windows it could be seen through, which containers hold what,
+    and the clues it leaves on the deck outside.
     """
     rng = random.Random(f"seal:{seed}" if seed is not None else None)
     choices = _sealable_rooms(game_map, rooms, exit_pos, sealable)
     if not choices:
         return
-    seal = rng.choice(choices)
-    game_map.tiles[seal.door] = tile_types.door_sealed
-    game_map.seal = seal
-    _plate_windows(game_map, seal, _reach(game_map, exit_pos, seal.door), wall_tile)
-    _move_prize(game_map, seal, rng)
+    site = rng.choice(choices)
+    game_map.tiles[site.door] = tile_types.door_sealed
+    _plate_windows(game_map, site, _reach(game_map, exit_pos, site.door), wall_tile)
+    _move_prize(game_map, site, rng)
+    story = rng.choices(STORIES, weights=[s.weight for s in STORIES])[0]
+    species = story.species_at(depth)
+    trace, probe = _leave_clues(game_map, site, story, exit_pos, rng)
+    game_map.seal = Seal(
+        door=site.door,
+        room=site.room,
+        inside=site.inside,
+        story=story.name,
+        occupant=rng.choice(species) if species else None,
+        door_clue=rng.choice([clue for clue in DOOR_CLUES if story.name in clue.fits]),
+        trace=trace,
+        probe=probe,
+    )
+
+
+def _leave_clues(
+    game_map: GameMap, site: _Site, story: Story, exit_pos: Pos, rng: random.Random
+) -> tuple[Trace, Probe]:
+    """Mark the deck, and leave something to investigate: each rules out a different story, and never the true one."""
+    ruled_out = rng.sample([s.name for s in STORIES if s is not story], 2)
+    trace_form = rng.choice([form for form in TRACES if form.rules_out == ruled_out[0]])
+    probe_form = rng.choice([form for form in PROBES if form.rules_out == ruled_out[1]])
+
+    deck_id = int(tile_types.floor["tile_id"])
+    tile_ids = game_map.tiles["tile_id"]
+    steps, parent = bfs(
+        [site.outside],
+        lambda x, y: game_map.in_bounds(x, y) and int(tile_ids[x, y]) == deck_id,
+        max_distance=_TRAIL_STEPS[-1],
+        steps=NEIGHBOURS_8,
+    )
+    if trace_form.shape == "patch":
+        tiles = tuple(tile for tile, away in steps.items() if away <= 1)
+    else:
+        farthest = min(max(steps.values()), _TRAIL_STEPS[0])
+        tiles = tuple(path_to(parent, rng.choice([t for t, away in steps.items() if away >= farthest])) or ())
+    for tile in tiles:
+        _paint(game_map, tile, trace_form, rng)
+
+    spot = None
+    if probe_form.source != "listen":
+        taken = {(e.x, e.y) for e in game_map.entities}
+        spots = [
+            t for t, away in steps.items() if away in _PROBE_STEPS and t not in taken and not _near_exit(*t, exit_pos)
+        ]
+        # Off the trail if there is room, so that each can be looked at.
+        spot = rng.choice([t for t in spots if t not in tiles] or spots or [None])
+        if spot is None:
+            probe_form = next(f for f in PROBES if f.rules_out == probe_form.rules_out and f.source == "listen")
+        else:
+            char, color, name, _ = PROBE_OBJECTS[probe_form.source]
+            game_map.entities.append(
+                Entity(x=spot[0], y=spot[1], char=char, color=color, name=name, blocks_movement=False)
+            )
+    return Trace(trace_form, tiles), Probe(probe_form, spot)
+
+
+def _paint(game_map: GameMap, tile: Pos, form: TraceForm, rng: random.Random) -> None:
+    """Draw one of the marks of *form* on the deck at *tile*."""
+    char = ord(rng.choice(form.chars))
+    for layer, brightness in (("dark", 0.4), ("light", 1.0), ("lit", 0.7)):
+        game_map.tiles[layer]["ch"][tile] = char
+        game_map.tiles[layer]["fg"][tile] = [int(part * brightness) for part in form.color]
 
 
 def _reach(game_map: GameMap, start: Pos, shut: Pos) -> dict[Pos, int]:
@@ -72,14 +171,14 @@ def _reach(game_map: GameMap, start: Pos, shut: Pos) -> dict[Pos, int]:
     return reached
 
 
-def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sealable: frozenset[str]) -> list[Seal]:
+def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sealable: frozenset[str]) -> list[_Site]:
     """Every way to seal a room of this place."""
     tile_ids = game_map.tiles["tile_id"]
     airlock_id = int(tile_types.airlock_floor["tile_id"])
     airless = game_map.airless_tiles()
     standable = walkable(game_map)
     occupied = {(e.x, e.y) for e in game_map.entities}
-    seals: list[Seal] = []
+    sites: list[_Site] = []
     for x, y in np.argwhere(tile_ids == int(tile_types.door_closed["tile_id"])).tolist():
         door = (x, y)
         if door in occupied:
@@ -98,8 +197,8 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
             continue  # another way out
         if airless[room_side[0]] and not airless[corridor[0]]:
             continue  # opening it would drag the player in
-        seals.append(Seal(door, shut_in[0], inside))
-    return seals
+        sites.append(_Site(door, corridor[0], shut_in[0], inside))
+    return sites
 
 
 def _span(low: int, high: int) -> range:
@@ -107,12 +206,12 @@ def _span(low: int, high: int) -> range:
     return range(low + 1, high)
 
 
-def _plate_windows(game_map: GameMap, seal: Seal, outside: dict[Pos, int], wall_tile: np.ndarray) -> None:
+def _plate_windows(game_map: GameMap, site: _Site, outside: dict[Pos, int], wall_tile: np.ndarray) -> None:
     """Cover every window through which somebody aboard could look into the sealed room."""
     window_id = int(tile_types.structure_window["tile_id"])
     for x, y in np.argwhere(game_map.tiles["tile_id"] == window_id).tolist():
         around = [(x + dx, y + dy) for dx, dy in NEIGHBOURS_8]
-        if any(tile in seal.inside for tile in around) and any(tile in outside for tile in around):
+        if any(tile in site.inside for tile in around) and any(tile in outside for tile in around):
             game_map.tiles[x, y] = wall_tile
 
 
@@ -121,13 +220,13 @@ def _worth(container: Entity) -> int:
     return TRADE_VALUES.get(loot["name"], 0) if loot else -1
 
 
-def _move_prize(game_map: GameMap, seal: Seal, rng: random.Random) -> None:
+def _move_prize(game_map: GameMap, site: _Site, rng: random.Random) -> None:
     """Swap the most valuable things in any container aboard into the containers of the sealed room."""
     holders = [e for e in game_map.entities if e.interactable and e.fighter is None]
-    sealed_in = [e for e in holders if (e.x, e.y) in seal.inside]
+    sealed_in = [e for e in holders if (e.x, e.y) in site.inside]
     missing = PRIZES - len(sealed_in)
     if missing > 0:
-        crates = _add_crates(game_map, seal, missing, rng)
+        crates = _add_crates(game_map, site, missing, rng)
         holders += crates
         sealed_in += crates
     prizes = [e for e in sorted(holders, key=_worth, reverse=True) if e.interactable["loot"]][:PRIZES]
@@ -142,14 +241,14 @@ def _move_prize(game_map: GameMap, seal: Seal, rng: random.Random) -> None:
         )
 
 
-def _add_crates(game_map: GameMap, seal: Seal, count: int, rng: random.Random) -> list[Entity]:
+def _add_crates(game_map: GameMap, site: _Site, count: int, rng: random.Random) -> list[Entity]:
     """Put up to *count* empty crates in the sealed room, clear of its door."""
     taken = {(e.x, e.y) for e in game_map.entities}
     standable = walkable(game_map)
     clear = [
         (x, y)
-        for x, y in sorted(seal.inside)
-        if standable(x, y) and (x, y) not in taken and max(abs(x - seal.door[0]), abs(y - seal.door[1])) > 1
+        for x, y in sorted(site.inside)
+        if standable(x, y) and (x, y) not in taken and max(abs(x - site.door[0]), abs(y - site.door[1])) > 1
     ]
     crate = interactable_by_name("Crate")
     crates = [

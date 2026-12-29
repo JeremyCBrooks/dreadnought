@@ -9,7 +9,7 @@ if TYPE_CHECKING:
 
 # Goes up whenever saves already written would load wrongly: a change to what is
 # saved, or to how places are generated (saves rebuild them from the seed).
-SAVE_VERSION = 11
+SAVE_VERSION = 12
 
 
 class OutdatedSaveError(Exception):
@@ -298,6 +298,8 @@ def _galaxy_to_dict(galaxy) -> dict | None:
                     "tile_changes": [list(change) for change in loc.tile_changes],
                     "consumed_entities": list(loc.consumed_entities),
                     "scanned_entities": list(loc.scanned_entities),
+                    "seal_findings": list(loc.seal_findings),
+                    "seal_settled": loc.seal_settled,
                     "left_items": [_entity_to_dict(item) for item in loc.left_items],
                     "accounts": {species: dict(account) for species, account in loc.accounts.items()},
                     "system_name": loc.system_name,
@@ -363,6 +365,8 @@ def _galaxy_from_dict(d: dict | None):
             loc.tile_changes = [tuple(change) for change in loc_data["tile_changes"]]
             loc.consumed_entities = list(loc_data["consumed_entities"])
             loc.scanned_entities = list(loc_data["scanned_entities"])
+            loc.seal_findings = list(loc_data["seal_findings"])
+            loc.seal_settled = loc_data["seal_settled"]
             loc.left_items = [_entity_from_dict(item) for item in loc_data["left_items"]]
             loc.accounts = {species: dict(account) for species, account in loc_data["accounts"].items()}
             locations.append(loc)

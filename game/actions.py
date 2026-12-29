@@ -142,6 +142,7 @@ class Action:
     # Set once the player has been asked whether they mean it (see game.caution).
     confirmed: bool = False
     steers: bool = True  # taken with a movement key, rather than with ENTER
+    unfinished: bool = False  # True between the turns of work that takes several
 
     def perform(self, engine: Engine, entity: Entity) -> int:
         """Execute the action. Return number of ticks consumed (0 = no-op)."""
@@ -453,6 +454,33 @@ class ScanAction(Action):
         return 1
 
 
+class InvestigateAction(Action):
+    """Look into whatever by a sealed door has a tale to tell, or listen at the door. Takes several turns."""
+
+    TURNS = 3
+
+    def __init__(self) -> None:
+        self._spent = 0
+
+    @property
+    def unfinished(self) -> bool:
+        return 0 < self._spent < self.TURNS
+
+    def perform(self, engine: Engine, entity: Entity) -> int:
+        from game.seals import can_probe, learn_from_probe, threat_in_sight
+
+        if not can_probe(engine.game_map, entity.x, entity.y):
+            engine.message_log.add_message("There is nothing more to learn here.", DARK_GRAY)
+            return 0
+        if threat := threat_in_sight(engine):
+            engine.message_log.add_message(f"Not now: the {threat.name} is in sight.", WARNING)
+            return 0
+        self._spent += 1
+        if self._spent == self.TURNS:
+            learn_from_probe(engine)
+        return 1
+
+
 class ToggleDoorAction(Action):
     """Open or close a door at a cardinal offset from the entity."""
 
@@ -507,9 +535,13 @@ class ToggleDoorAction(Action):
                 return 0
             engine.game_map.tiles[tx, ty] = tile_types.door_open
             engine.game_map.invalidate_hazards()
-            engine.message_log.add_message(
-                "You draw the bolt, and the door swings open." if sealed else "You open the door.", NEUTRAL
-            )
+            if sealed:
+                from game.seals import occupy, warn_of_occupant
+
+                engine.message_log.add_message("You draw the bolt, and the door swings open.", NEUTRAL)
+                warn_of_occupant(engine, occupy(engine.game_map, engine.rng("sealed room")))
+            else:
+                engine.message_log.add_message("You open the door.", NEUTRAL)
             return 1
         elif tile_id == open_id:
             # Don't close if an entity is standing there

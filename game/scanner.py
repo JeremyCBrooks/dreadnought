@@ -238,6 +238,11 @@ def perform_area_scan(engine: Engine, entity: Entity, *, scanner: Entity | None 
 
     entries.sort(key=lambda e: e.distance)
 
+    if gm.seal is not None:
+        from game.seals import scan_seal
+
+        scan_seal(engine, px, py, scan_range, tier)
+
     # Warn player if the scanner just burned out
     if scanner.item.get("uses", 0) <= 0:
         engine.message_log.add_message(f"The {scanner.name} gives out and is now junk.", (255, 180, 50))

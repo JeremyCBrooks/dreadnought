@@ -33,6 +33,12 @@ class ConfirmDialogState(State):
         """Lines of (text, colour) shown under the title."""
         return []
 
+    def choices(self, engine: Engine) -> list[DialogLine]:
+        """The answers on offer, at the bottom."""
+        from data.colors import GRAY
+
+        return [(self.confirm_label, GRAY), (self.cancel_label, GRAY)]
+
     def on_confirm(self, engine: Engine) -> None:
         raise NotImplementedError
 
@@ -56,15 +62,14 @@ class ConfirmDialogState(State):
         if below is not None:
             below.on_render(console, engine)
 
-        from data.colors import DIALOG_BG, GRAY, HEADER_TITLE
+        from data.colors import DIALOG_BG, HEADER_TITLE
 
         body = self.body(engine)
-        choices: list[DialogLine] = [(self.confirm_label, GRAY), (self.cancel_label, GRAY)]
         # Title, blank, body, blank, choices - the body and its blank drop out when empty.
         rows: list[DialogLine | None] = [(self.title, HEADER_TITLE), None]
         if body:
             rows += [*body, None]
-        rows += choices
+        rows += self.choices(engine)
 
         con_w, con_h = engine.CONSOLE_WIDTH, engine.CONSOLE_HEIGHT
         bw = max(self.min_width, max(len(row[0]) for row in rows if row) + 4)

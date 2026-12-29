@@ -263,6 +263,7 @@ class TacticalState(State):
         game_map.update_fov(player.x, player.y)
 
         engine.message_log.add_message(f"You enter {loc_name}.", (200, 200, 255))
+        self._notice_clues(engine)
         self._update_ground_underfoot(engine)
 
     def on_exit(self, engine: Engine) -> None:
@@ -343,6 +344,19 @@ class TacticalState(State):
             gone = [i for i in consumed if i < len(pristine) and (for_good or pristine[i].ai is None)]
             remove_entities_at_indices(pristine, gone, game_map)
         self._put_back_left_items(game_map)
+        self._put_back_occupant(game_map, entry["seed"])
+
+    def _put_back_occupant(self, game_map, seed: int) -> None:
+        """Have the sealed room as the player left it: what they know of it, and whoever they let out and left alive."""
+        import random
+
+        from game.seals import is_shut, occupy
+
+        if game_map.seal is None:
+            return
+        game_map.seal_findings = set(getattr(self.location, "seal_findings", ()))
+        if not is_shut(game_map) and not getattr(self.location, "seal_settled", False):
+            occupy(game_map, random.Random(seed))
 
     def _put_back_left_items(self, game_map) -> None:
         """Lay out what was left here on an earlier visit, on a freshly rebuilt map."""
@@ -383,6 +397,11 @@ class TacticalState(State):
         self.location.tile_changes = changed_tiles(entry["pristine_tiles"], engine.game_map)
         self.location.consumed_entities = sorted(altered.union(missing_entity_indices(pristine, engine.game_map)))
         self.location.scanned_entities = scanned_entity_indices(pristine)
+        if engine.game_map.seal is not None:
+            from game.seals import is_shut, occupant_of
+
+            self.location.seal_findings = sorted(engine.game_map.seal_findings)
+            self.location.seal_settled = not is_shut(engine.game_map) and occupant_of(engine.game_map) is None
 
     @staticmethod
     def _bring_salvage_home(engine: Engine, player: Entity) -> None:
@@ -591,7 +610,19 @@ class TacticalState(State):
         consumed = action.perform(engine, engine.player)
         moved = (engine.player.x, engine.player.y) != (old_x, old_y)
         self._resolve_player_action(engine, consumed, moved=moved)
+        # Work that takes several turns goes on until it is done, or something puts a stop to it.
+        while action.unfinished and engine.current_state is self and self._death_cause is None:
+            consumed = action.perform(engine, engine.player)
+            if not consumed:
+                break
+            self._resolve_player_action(engine, consumed)
         self._open_requested_screen(engine)
+
+    @staticmethod
+    def _notice_clues(engine: Engine) -> None:
+        from game.seals import notice
+
+        notice(engine)
 
     @staticmethod
     def _open_requested_screen(engine: Engine) -> None:
@@ -633,6 +664,7 @@ class TacticalState(State):
             return
 
         self._update_fov_with_scan(engine)
+        self._notice_clues(engine)
         if moved or (engine.player.x, engine.player.y) != position:
             self._update_ground_underfoot(engine)
 
@@ -764,13 +796,23 @@ class TacticalState(State):
     # ------------------------------------------------------------------
     @staticmethod
     def _perform_interact(engine: Engine, dx: int, dy: int, kind: str) -> int:
-        """Dispatch an interact action based on kind."""
+        """Dispatch an interact action based on kind. Returns the turns it took, if they are still to be played out."""
         from game.actions import (
             InteractAction,
+            InvestigateAction,
             TakeReactorCoreAction,
             ToggleDoorAction,
             ToggleSwitchAction,
         )
+
+        if kind == "sealed":
+            from ui.sealed_door_state import SealedDoorState
+
+            engine.push_state(SealedDoorState(dx, dy))
+            return 0
+        if kind == "probe":
+            engine.current_state.act(engine, InvestigateAction())
+            return 0
 
         _INTERACT_ACTIONS: dict[str, type] = {
             "door": ToggleDoorAction,
@@ -788,13 +830,14 @@ class TacticalState(State):
     def _adjacent_interact_dirs(engine: Engine) -> list[tuple[int, int, str]]:
         """Return list of (dx, dy, kind) for all 8-adjacent interactables.
 
-        ``kind`` is ``"door"`` for door tiles and ``"entity"`` for
-        interactable entities (consoles, crates, lockers, etc.).
+        ``kind`` is ``"door"`` for door tiles, ``"sealed"`` for one that is
+        bolted, ``"probe"`` for something with a tale to tell about it, and
+        ``"entity"`` for interactable entities (consoles, crates, lockers, etc.).
         """
         from world import tile_types as tt
 
         door_ids = {
-            *tt.SHUT_DOOR_IDS,
+            int(tt.door_closed["tile_id"]),
             int(tt.door_open["tile_id"]),
             int(tt.airlock_ext_closed["tile_id"]),
             int(tt.airlock_ext_open["tile_id"]),
@@ -804,6 +847,12 @@ class TacticalState(State):
             int(tt.airlock_switch_on["tile_id"]),
         }
         reactor_core_id = int(tt.reactor_core["tile_id"])
+        sealed_id = int(tt.door_sealed["tile_id"])
+        from game.seals import can_probe
+
+        probe_spot = None
+        if engine.game_map.seal is not None and can_probe(engine.game_map, engine.player.x, engine.player.y):
+            probe_spot = engine.game_map.seal.probe.spot
         px, py = engine.player.x, engine.player.y
         dirs: list[tuple[int, int, str]] = []
         for dx in (-1, 0, 1):
@@ -818,12 +867,18 @@ class TacticalState(State):
                 # door or switch tile, and it blocks the tile until searched.
                 if engine.game_map.get_interactable_at(nx, ny):
                     dirs.append((dx, dy, "entity"))
+                elif (nx, ny) == probe_spot:
+                    dirs.append((dx, dy, "probe"))
+                elif tid == sealed_id:
+                    dirs.append((dx, dy, "sealed"))
                 elif tid in door_ids:
                     dirs.append((dx, dy, "door"))
                 elif tid in switch_ids:
                     dirs.append((dx, dy, "switch"))
                 elif tid == reactor_core_id:
                     dirs.append((dx, dy, "reactor"))
+        if not dirs and probe_spot == (px, py):
+            dirs.append((0, 0, "probe"))  # standing on it
         return dirs
 
     def _handle_interact_input(self, engine: Engine, key: Any) -> bool:

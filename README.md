@@ -44,7 +44,7 @@ You set out with a Bent Pipe, a Med-kit and an O2 Canister. You will die, but th
 - **Taking aim** - a creature with a gun spends a turn aiming before every shot. Get out of its sight, close in, or fire first
 - **Feuds** - where two sides are fighting, each goes for whichever foe is nearer, you or the other side
 - **Pressure lights** - a red light on a door means vacuum behind it. The game asks before you do anything that would kill you outright
-- **Sealed rooms** - an `H` is a door someone bolted from your side. The best things aboard a derelict are often behind it. `e` draws the bolt
+- **Sealed rooms** - an `H` is a door someone bolted from your side, with the best things aboard behind it and perhaps something else. Marks on the deck and the door say why it was shut: look (`x`), investigate or listen (`e`, 3 turns), or scan (`s`). Clues never lie, and the door lists what you have found
 - **Rest** - every jump heals 2 HP
 - **The Dreadnought** - a different ship every game. What you destroy aboard it is not replaced, so you can fall back, recover and return
 - **Fuel** - a Fuel Cell is worth 2 and a reactor core 5, once back aboard. What the tank has no room for waits in the hold. With an empty tank and nothing in the hold you can only drift, and the game asks first
@@ -67,7 +67,7 @@ The whole curve is in `data/regions.py`.
 | `.` or numpad 5 | Wait |
 | `g` or `,` | Pick up item |
 | `f` | Fire ranged weapon |
-| `e` | Interact (containers, switches, reactor cores) |
+| `e` | Interact (containers, doors, switches, reactor cores, clues) |
 | `s` | Scan area |
 | `x` | Look mode (cursor inspect tiles/entities) |
 | `i` | Open inventory |
@@ -140,6 +140,7 @@ data/
   items.py                       Item and scanner definitions (dataclasses)
   interactables.py               Interactable object definitions
   hazards.py                     Hazard type definitions
+  seals.py                       Why rooms were sealed: stories, occupants and clues
   regions.py                     How danger grows with distance from home
   hull_templates.py              Hull layout templates
   names.py                       Name generation tables
@@ -165,6 +166,7 @@ game/
   epitaph.py                     How the player dies, and what the death screen says
   loadout.py                     2-slot equipment system
   suit.py                        Suit stats and resistance pools
+  seals.py                       Sealed rooms: clues, scans and whoever is inside
   death.py                       What a dying creature leaves behind, whatever killed it
   gore.py                        Death gore placement
   helpers.py                     Shared helpers (distance, LOS, doors, drop, melee power)

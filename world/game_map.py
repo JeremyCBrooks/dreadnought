@@ -36,6 +36,8 @@ class GameMap:
         self.airlocks: list = []
         # The room here that was found sealed, if any. It stays on record once it has been opened.
         self.seal: Seal | None = None
+        # What the player has found out about it (see game.seals).
+        self.seal_findings: set[str] = set()
         self.entities: list[Entity] = []
         self._entity_index: dict | None = None
         self._entity_index_len: int = 0
@@ -367,7 +369,15 @@ class GameMap:
             lines.append(("Its pressure light is red: vacuum on one side.", tile_types.PRESSURE_LIGHT))
 
         if tid == int(tile_types.door_sealed["tile_id"]):
-            lines.append(("[e] to draw the bolt.", (200, 220, 150)))
+            from game.seals import door_findings
+
+            if self.seal is not None and (x, y) == self.seal.door:
+                lines += [(line, (210, 200, 170)) for line in door_findings(self)]
+            lines.append(("[e] to listen, or to draw the bolt.", (200, 220, 150)))
+        if self.seal is not None:
+            from game.seals import look_at_clue
+
+            lines += [(line, (210, 200, 170)) for line in look_at_clue(self, x, y)]
 
         for entity in self._get_entities_at(x, y):
             if not self.visible[entity.x, entity.y] and visible_only:
@@ -390,6 +400,8 @@ class GameMap:
                     lines.append((note, (160, 170, 200)))
             elif getattr(entity, "interactable", None):
                 lines.append((f"{entity.name} ({entity.char}) - [e] to interact.", (200, 220, 150)))
+            elif entity.fighter is None:
+                lines.append((f"{entity.name} ({entity.char}).", (170, 170, 190)))
         return lines
 
     def apply_scan_glow(self, cx: int, cy: int, radius: int) -> None:

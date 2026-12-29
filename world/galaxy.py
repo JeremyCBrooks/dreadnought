@@ -63,6 +63,9 @@ class Location:
         self.tile_changes: list[tuple[int, int, int]] = []
         self.consumed_entities: list[int] = []
         self.scanned_entities: list[int] = []
+        # What was found out about the sealed room here, and whether whoever was in it is out of the way.
+        self.seal_findings: list[str] = []
+        self.seal_settled: bool = False
         # Items lying here (or held by a creature that would leave them behind)
         # that the place was not generated with.
         self.left_items: list[Entity] = []

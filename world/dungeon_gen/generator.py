@@ -161,7 +161,7 @@ def generate_dungeon(
 
     # Before the navigation unit, which must stay within reach without opening it.
     if sealed and profile.sealable_rooms and exit_pos is not None:
-        place_seal(game_map, rooms, exit_pos, profile.sealable_rooms, wall_tile, seed)
+        place_seal(game_map, rooms, exit_pos, profile.sealable_rooms, wall_tile, seed, depth)
 
     if has_nav_unit and exit_pos is not None:
         place_nav_unit(game_map, rooms, exit_pos, seed)
@@ -239,12 +239,16 @@ def respawn_creatures(
     """Remove all entities with AI (creatures) and spawn new ones in rooms[1:].
     Does not touch items or the map. Uses seed for deterministic placement if given.
     """
+    from game.seals import occupant_of, occupy
+
+    rng = random.Random(seed)
+    occupied = occupant_of(game_map) is not None
     for creature in [e for e in game_map.entities if e.ai]:
         _leave_behind_what_matters(creature, game_map)
     game_map.entities[:] = [e for e in game_map.entities if not e.ai]
-    _populate_rooms(
-        game_map, rooms[1:], random.Random(seed), max_enemies, max_total_enemies, None, loc_type, depth, community
-    )
+    _populate_rooms(game_map, rooms[1:], rng, max_enemies, max_total_enemies, None, loc_type, depth, community)
+    if occupied:  # whoever was let out of a sealed room, and not dealt with, has gone back there
+        occupy(game_map, rng)
 
 
 def _leave_behind_what_matters(creature, game_map: GameMap) -> None:
