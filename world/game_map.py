@@ -374,11 +374,11 @@ class GameMap:
         if tid == int(tile_types.door_sealed["tile_id"]):
             from game.seals import can_listen, door_findings
 
-            if self.seal is not None and (x, y) == self.seal.door:
+            if self.seal is not None and (x, y) == self.seal.door and self.in_sight[x, y]:
                 lines += [(line, (210, 200, 170)) for line in door_findings(self)]
             offer = "[e] to listen, or to draw the bolt." if can_listen(self) else "[e] to draw the bolt."
             lines.append((offer, (200, 220, 150)))
-        if self.seal is not None:
+        if self.seal is not None and self.in_sight[x, y]:
             from game.seals import look_at_clue
 
             lines += [(line, (210, 200, 170)) for line in look_at_clue(self, x, y)]

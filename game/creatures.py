@@ -185,6 +185,9 @@ def provoke(engine: Engine, creature: Entity) -> None:
         return
     reveal(engine, creature)
     creature.ai_config["wronged"] = True  # it will not deal with the player again
+    if creature.ai_config.get("sealed_in") and offers_service(creature):
+        # Others are replaced between visits, but whoever was locked in here is still the same person.
+        update_account(engine.game_map, creature, wronged=True)
     became = temperament_of(creature).when_hurt
     if became is not None:
         creature.ai_config["temperament"] = became
@@ -226,7 +229,7 @@ def offer_service(engine: Engine, creature: Entity) -> int:
 
 
 def update_account(game_map: GameMap, creature: Entity, **entries: int) -> None:
-    """Change what *creature* has left to give (a medic's charges, a trader's credit).
+    """Change how the player stands with *creature*: a medic's charges, a trader's credit, a wrong not forgotten.
 
     The place keeps the account, not the creature: its residents are replaced
     on every visit, and the next one to do the same job takes over the books.

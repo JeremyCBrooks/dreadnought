@@ -33,6 +33,8 @@ from world.grid import CARDINALS, NEIGHBOURS_8, bfs, path_to, walkable
 
 # How many of the most valuable things aboard are kept in a sealed room.
 PRIZES = 3
+# Never one of them: a captive may need the corridor patched before the door is opened.
+_KEPT_OUT = "hull_repair"
 # Anything smaller is a cupboard, not a room.
 _MIN_TILES = 6
 # How many steps from the door a trail starts, and a body or a terminal is found.
@@ -195,6 +197,10 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
     ways_out = {int(tile_types.airlock_floor["tile_id"]), int(tile_types.hull_breach["tile_id"])}
     standable = walkable(game_map)
     occupied = {(e.x, e.y) for e in game_map.entities}
+    # What an airlock opens onto, which plating over a room beside it would wall up.
+    beyond_airlocks = {
+        (x + dx, y + dy) for x, y in (a["exterior_door"] for a in game_map.airlocks) for dx, dy in CARDINALS
+    }
     sites: list[_Site] = []
     for x, y in np.argwhere(tile_ids == int(tile_types.door_closed["tile_id"])).tolist():
         door = (x, y)
@@ -211,6 +217,8 @@ def _sealable_rooms(game_map: GameMap, rooms: list[RectRoom], exit_pos: Pos, sea
         if len(inside) < _MIN_TILES or len(shut_in) != 1 or shut_in[0].label not in sealable:
             continue
         if any(int(tile_ids[tile]) in ways_out for tile in inside):
+            continue
+        if any((i + dx, j + dy) in beyond_airlocks for i, j in inside for dx, dy in NEIGHBOURS_8):
             continue
         sites.append(_Site(door, corridor[0], shut_in[0], inside))
     return sites
@@ -248,7 +256,8 @@ def _move_prize(game_map: GameMap, site: _Site, rng: random.Random) -> None:
         crates = _add_crates(game_map, site, missing, rng)
         holders += crates
         sealed_in += crates
-    prizes = [e for e in sorted(holders, key=_worth, reverse=True) if e.interactable["loot"]][:PRIZES]
+    worth_locking_up = [e for e in holders if (e.interactable["loot"] or {}).get("type") not in (None, _KEPT_OUT)]
+    prizes = sorted(worth_locking_up, key=_worth, reverse=True)[:PRIZES]
     spare = [e for e in sealed_in if e not in prizes]
     for holder in (e for e in prizes if e not in sealed_in):
         if not spare:

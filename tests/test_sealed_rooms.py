@@ -42,6 +42,7 @@ from world.dungeon_gen.seals import PRIZES
 from world.galaxy import Location
 
 K = tcod.event.KeySym
+PATCH = "Hull Patch"
 SEEDS = range(60)
 SEALED, CLOSED, OPEN = (
     int(t["tile_id"]) for t in (tile_types.door_sealed, tile_types.door_closed, tile_types.door_open)
@@ -188,6 +189,16 @@ class TestWhichRoom:
         for seed, game_map, _, _ in _sealed_derelicts():
             assert not [e for e in game_map.entities if (e.x, e.y) == game_map.seal.door], f"seed {seed}"
 
+    def test_airlocks_still_open_onto_space(self):
+        """These seeds had a room beside an airlock, whose way out was plated over with the windows."""
+        space = int(tile_types.space["tile_id"])
+        for seed in (*SEEDS, 81, 192, 1131, 1308, 1433, 2143, 2515):
+            game_map, _, _ = _fresh_derelict(seed, sealed=True, depth=seed % 7)
+            for airlock in game_map.airlocks:
+                x, y = airlock["exterior_door"]
+                around = [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]
+                assert space in [int(game_map.tiles["tile_id"][tile]) for tile in around], f"seed {seed}"
+
     def test_the_same_seed_seals_the_same_room(self):
         for seed in range(6):
             again, _, _ = _fresh_derelict(seed, sealed=True, depth=2)
@@ -236,10 +247,23 @@ class TestThePrize:
     def test_the_best_things_in_any_container_are_in_there(self):
         for seed, game_map, _, exit_pos in _sealed_derelicts():
             inside = _inside(game_map, exit_pos)
-            everything = sorted((_worth(name) for name in _loot(_containers(game_map))), reverse=True)
+            everything = sorted((_worth(name) for name in _loot(_containers(game_map)) if name != PATCH), reverse=True)
             held = [e for e in _containers(game_map) if (e.x, e.y) in inside]
-            prize = sorted((_worth(name) for name in _loot(held)), reverse=True)
+            prize = sorted((_worth(name) for name in _loot(held) if name != PATCH), reverse=True)
             assert prize[:PRIZES] == everything[:PRIZES], f"seed {seed}"
+
+    def test_a_hull_patch_is_never_locked_away(self):
+        """Somebody in there may need it on this side of the door. So for every story, or its absence would tell."""
+        outside_before = 0
+        for seed, game_map, _, _ in _sealed_derelicts():
+            for before in _containers(_derelict(seed, sealed=False)[0]):
+                spot = (before.x, before.y)
+                if spot in game_map.seal.inside or _loot([before]) != [PATCH]:
+                    continue
+                outside_before += 1
+                (after,) = [e for e in _containers(game_map) if (e.x, e.y) == spot]
+                assert _loot([after]) == [PATCH], f"seed {seed}"
+        assert outside_before >= 10
 
     def test_it_was_moved_there_not_added(self):
         for seed, game_map, _, _ in _sealed_derelicts():
@@ -603,7 +627,7 @@ def _log(engine) -> str:
 
 
 def _look(engine, spot) -> str:
-    engine.game_map.explored[spot] = engine.game_map.visible[spot] = True
+    engine.game_map.explored[spot] = engine.game_map.visible[spot] = engine.game_map.in_sight[spot] = True
     return "\n".join(text for text, _ in engine.game_map.describe_at(*spot))
 
 
@@ -1102,6 +1126,24 @@ class TestTheCaptive:
         engine.push_state(TacticalState(location=location, depth=2))
         assert not [e for e in engine.game_map.entities if e.name == "Captive"]
 
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_they_do_not_forget_being_attacked(self, reloaded):
+        from game.actions import InteractAction
+        from game.creatures import provoke
+
+        engine, name, captive = _freed()
+        captive.fighter.hp -= 1
+        provoke(engine, captive)
+        engine.pop_state()
+        if reloaded:
+            engine = _reload(engine)
+        location = next(loc for s in engine.galaxy.systems.values() for loc in s.locations if loc.name == name)
+        engine.push_state(TacticalState(location=location, depth=2))
+        engine.player.inventory.clear()
+        (captive,) = _occupants(engine)
+        assert InteractAction(*_beside(engine, captive)).perform(engine, engine.player) == 0
+        assert engine.player.inventory == []
+
     def test_they_live_nowhere_else(self):
         from data.enemies import COMMUNITIES
 
@@ -1152,7 +1194,7 @@ class TestThePanel:
             state, door = engine.current_state, engine.game_map.seal.door
             state.ev_key(engine, FakeEvent(K.X))
             state._look_cursor = door
-            engine.game_map.explored[door] = engine.game_map.visible[door] = True
+            _look(engine, door)
             state._update_ground_look(engine)
             findings, text = door_findings(engine.game_map), _panel_text(engine)
             assert len(findings) == 4
@@ -1309,6 +1351,18 @@ class TestAGlowIsNotSight:
         notice(engine)
         assert "probe_seen" not in engine.game_map.seal_findings
 
+    def test_looking_reads_no_clue_behind_a_wall(self):
+        engine = self._behind_a_wall()
+        game_map, seal = engine.game_map, engine.game_map.seal
+        game_map.seal_findings |= {"trace", "probe"}
+        clues = {seal.door_clue.text, seal.trace.form.meaning, seal.probe.form.finding}
+        read = {tile: [] for tile in (seal.door, seal.probe.spot, *seal.trace.tiles)}
+        for tile in read:
+            assert game_map.visible[tile]
+            read[tile] = [text for text, _ in game_map.describe_at(*tile, visible_only=True) if text in clues]
+            assert bool(read[tile]) == bool(game_map.in_sight[tile])
+        assert not read[seal.probe.spot]
+
     def test_a_threat_behind_a_wall_does_not_stop_the_work(self):
         from game.seals import threat_in_sight
 
@@ -1319,6 +1373,32 @@ class TestAGlowIsNotSight:
         assert threat_in_sight(engine) is None
         engine.game_map.in_sight[foe.x, foe.y] = True
         assert threat_in_sight(engine) is foe
+
+
+class TestNothingLandsBehindTheBolt:
+    """What is lost to space fetches up on the nearest deck, and what is dropped beside a wall stays on this side."""
+
+    def _land(self, engine) -> list[tuple[int, int]]:
+        from game.helpers import put_down
+
+        landed = []
+        around = {(x + dx, y + dy) for x, y in engine.game_map.seal.inside for dx in (-2, 0, 2) for dy in (-2, 0, 2)}
+        for x, y in sorted(around - engine.game_map.seal.inside):
+            unit = Entity(name="Navigation Unit", item={"type": "nav_unit"})
+            assert put_down(unit, engine.game_map, x, y)
+            landed.append((unit.x, unit.y))
+            engine.game_map.entities.remove(unit)
+            engine.game_map.invalidate_entity_index()
+        return landed
+
+    def test_while_it_is_shut(self):
+        engine, _ = _aboard_with()
+        assert not set(self._land(engine)) & engine.game_map.seal.inside
+
+    def test_once_it_is_open_it_is_a_room_like_any_other(self):
+        engine, _ = _aboard_with(story=HOARD)
+        engine.game_map.tiles[engine.game_map.seal.door] = tile_types.door_open
+        assert set(self._land(engine)) & engine.game_map.seal.inside
 
 
 class TestWhatItLeavesBehind:

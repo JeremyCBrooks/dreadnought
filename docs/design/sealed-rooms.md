@@ -34,14 +34,16 @@ on its own first, so its effect is not confused with that of sealed rooms.
 
 **Which room.** A crew or cargo room that a single door cuts off from the exit. 85% of derelicts have
 one (170 of 200, at the size the game uses). Never the bridge or engine room, and never a room with an airlock or
-a hole in its hull, so a sealed room always has air.
+a hole in its hull, so a sealed room always has air. Nor one beside an airlock's way out, which the plating would
+wall up.
 
 **Windows.** Every window and gap in the plating around the room is covered, also those onto open space: a
 player can look out of one window and in through another. Otherwise the room is seen to look empty, whoever is
 in it.
 
 **The prize.** The three most valuable container items aboard (by `TRADE_VALUES`) are swapped into the
-room's containers. Nothing is added, so total loot does not grow. Across everything aboard, the best
+room's containers. Nothing is added, so total loot does not grow. Hull Patches are never moved in: a captive may
+need one on this side of the door. Across everything aboard, the best
 three items are about 36% of the value.
 
 **The door.** A new tile, drawn as `H` so it does not rely on colour. It blocks sight, air and every

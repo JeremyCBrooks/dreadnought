@@ -187,15 +187,19 @@ def has_clear_shot(game_map: GameMap, x1: int, y1: int, x2: int, y2: int) -> boo
 
 
 def find_drop_tile(game_map: GameMap, x: int, y: int) -> tuple[int, int] | None:
-    """Find a walkable tile at (x,y) or adjacent with no items."""
-    if game_map.is_walkable(x, y) and not game_map.get_items_at(x, y):
+    """Find a walkable tile at (x,y) or adjacent with no items, on this side of any sealed door."""
+
+    def free(tx: int, ty: int) -> bool:
+        return game_map.is_walkable(tx, ty) and not game_map.is_sealed_off(tx, ty) and not game_map.get_items_at(tx, ty)
+
+    if free(x, y):
         return (x, y)
     for dx in (-1, 0, 1):
         for dy in (-1, 0, 1):
             if dx == 0 and dy == 0:
                 continue
             nx, ny = x + dx, y + dy
-            if game_map.in_bounds(nx, ny) and game_map.is_walkable(nx, ny) and not game_map.get_items_at(nx, ny):
+            if game_map.in_bounds(nx, ny) and free(nx, ny):
                 return (nx, ny)
     return None
 
@@ -236,13 +240,15 @@ def holds_mission_item(furnishing: Entity) -> bool:
 
 
 def nearest_walkable(game_map: GameMap, x: int, y: int) -> tuple[int, int] | None:
-    """The walkable tile closest to (x, y), which may lie off the map or in space."""
+    """The walkable tile closest to (x, y), which may lie off the map or in space. Never one behind a sealed door."""
     x = max(0, min(x, game_map.width - 1))
     y = max(0, min(y, game_map.height - 1))
     for radius in range(max(game_map.width, game_map.height)):
         for dx in range(-radius, radius + 1):
             for dy in range(-radius, radius + 1):
-                if max(abs(dx), abs(dy)) == radius and game_map.is_walkable(x + dx, y + dy):
+                if max(abs(dx), abs(dy)) != radius or game_map.is_sealed_off(x + dx, y + dy):
+                    continue
+                if game_map.is_walkable(x + dx, y + dy):
                     return x + dx, y + dy
     return None
 
