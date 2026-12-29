@@ -32,6 +32,7 @@ def _place_airlocks(
 
     # Collect all walkable positions (room interiors + corridors)
     walkable_mask = game_map.tiles["walkable"]
+    mounted = {(e.x, e.y) for e in game_map.entities}
 
     candidates: list[tuple] = []  # (wall_x, wall_y, dx, dy)
 
@@ -53,7 +54,7 @@ def _place_airlocks(
                 # wall+1*dir (airlock floor), wall+2*dir (exterior door)
                 positions = [(wx + i * dx, wy + i * dy) for i in range(3)]
                 # All 3 must be in bounds and currently wall tiles
-                valid = True
+                valid = mounted.isdisjoint([*positions, (wx + 3 * dx, wy + 3 * dy)])
                 for px, py in positions:
                     if not game_map.in_bounds(px, py):
                         valid = False
@@ -144,7 +145,7 @@ def _place_airlocks(
             sx, sy = door_x + sdx, door_y + sdy
             if not game_map.in_bounds(sx, sy):
                 continue
-            if (sx, sy) in used_positions:
+            if (sx, sy) in used_positions or (sx, sy) in mounted:
                 continue
             stid = int(game_map.tiles["tile_id"][sx, sy])
             if stid != wall_tid:
@@ -256,6 +257,7 @@ def _place_asteroid_breaches(
     shaft up to it instead: every asteroid is airless, and briefed as such.
     """
     rock_wall_tid = int(tile_types.rock_wall["tile_id"])
+    mounted = {(e.x, e.y) for e in game_map.entities}
     candidates: list[tuple[int, int, int, int]] = []  # (x, y, beyond_x, beyond_y)
 
     for x in range(game_map.width):
@@ -264,7 +266,7 @@ def _place_asteroid_breaches(
                 continue
             # Must be at map perimeter or adjacent to map edge
             at_edge = x <= 1 or x >= game_map.width - 2 or y <= 1 or y >= game_map.height - 2
-            if not at_edge:
+            if not at_edge or (x, y) in mounted:
                 continue
             # Check for adjacent interior walkable tile and a direction for space
             for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
@@ -273,6 +275,8 @@ def _place_asteroid_breaches(
                 if not game_map.in_bounds(nx, ny):
                     continue
                 if not game_map.in_bounds(bx, by) or int(game_map.tiles["tile_id"][bx, by]) != rock_wall_tid:
+                    continue
+                if (bx, by) in mounted:
                     continue
                 if bool(game_map.tiles["walkable"][nx, ny]):
                     candidates.append((x, y, bx, by))

@@ -40,6 +40,8 @@ _MIN_TILES = 6
 # How many steps from the door a trail starts, and a body or a terminal is found.
 _TRAIL_STEPS = range(6, 10)
 _PROBE_STEPS = range(2, 6)
+# How far from the door any of them can be: ordinary bloodstains keep further off, or they would mislead.
+CLUE_RANGE = _TRAIL_STEPS[-1]
 
 
 @dataclass(frozen=True, slots=True)

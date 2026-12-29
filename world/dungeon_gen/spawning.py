@@ -196,6 +196,14 @@ def _spawn_items(
         game_map.entities.append(build_item_entity(defn, x, y))
 
 
+def _is_solid_wall(game_map: GameMap, x: int, y: int) -> bool:
+    """True for a wall something can be mounted on: not a window, nor a door."""
+    from world.tile_types import SHUT_DOOR_IDS
+
+    tile = game_map.tiles[x, y]
+    return not tile["walkable"] and not tile["transparent"] and int(tile["tile_id"]) not in SHUT_DOOR_IDS
+
+
 def _spawn_interactables(
     room: RectRoom,
     game_map: GameMap,
@@ -223,7 +231,7 @@ def _spawn_interactables(
                 (wx, wy)
                 for wx, wy in _room_wall_positions(room)
                 if game_map.in_bounds(wx, wy)
-                and not standable(wx, wy)
+                and _is_solid_wall(game_map, wx, wy)
                 # A rough cavern wall can be thick: it must be within reach of somewhere to stand.
                 and any(standable(wx + dx, wy + dy) for dx, dy in NEIGHBOURS_8)
                 and not game_map.get_non_blocking_entity_at(wx, wy)

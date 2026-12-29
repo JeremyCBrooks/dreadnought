@@ -192,7 +192,7 @@ class TestWhichRoom:
     def test_airlocks_still_open_onto_space(self):
         """These seeds had a room beside an airlock, whose way out was plated over with the windows."""
         space = int(tile_types.space["tile_id"])
-        for seed in (*SEEDS, 81, 192, 1131, 1308, 1433, 2143, 2515):
+        for seed in (*SEEDS, 192, 321, 514, 726, 1131, 1308, 2143):
             game_map, _, _ = _fresh_derelict(seed, sealed=True, depth=seed % 7)
             for airlock in game_map.airlocks:
                 x, y = airlock["exterior_door"]

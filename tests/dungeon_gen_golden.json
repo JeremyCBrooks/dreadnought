@@ -1,43 +1,43 @@
 {
   "derelict-1": {
     "structure": "dcdd16a29eae5018",
-    "tiles": "a96c6394370a2e59",
+    "tiles": "fcdd19b62d5f27d9",
     "rooms": "2beca689cfe8e0f3",
     "map": "72b99dd501d34efe",
     "lights": "8c0f3de27fdf1569",
     "entities": "29f0910653dae41a"
   },
   "derelict-2": {
-    "structure": "7dac600b4f791472",
-    "tiles": "2f154ffd0fd709e2",
+    "structure": "f904510a4d952835",
+    "tiles": "53808b6ab4f8068c",
     "rooms": "48e42fff0b5163b2",
-    "map": "9a0605611681a6a7",
+    "map": "1a7f2aee9cefbd4e",
     "lights": "17dfbb5762ff14fa",
-    "entities": "f47ecef88b47e84a"
+    "entities": "a59102f219d64dd6"
   },
   "derelict-3": {
     "structure": "7752337bcf6b22fe",
-    "tiles": "b81bb00e38a86b6f",
+    "tiles": "e75d0ef2d942f852",
     "rooms": "6183e8d338619c38",
     "map": "5bcaef4ac07267c2",
     "lights": "ef910fc6bfc18ae2",
     "entities": "6eca893c7f448fd7"
   },
   "derelict-4": {
-    "structure": "62669f22b41ff15e",
-    "tiles": "5f8df0e8b4d4af0a",
+    "structure": "c284938d0bf21504",
+    "tiles": "332343dcd09ea24a",
     "rooms": "b5e763c8869c11d3",
-    "map": "6e2c1bc9150d741a",
+    "map": "c069bff7c4bbc579",
     "lights": "53349752b7b5fb2f",
-    "entities": "4e408a40e3958463"
+    "entities": "7e138c8280470388"
   },
   "derelict-5": {
-    "structure": "911aaa7d36ea8ccf",
-    "tiles": "9146237c29bb2a8c",
+    "structure": "3c742d0290dd5e12",
+    "tiles": "4f8c2213f657e7f0",
     "rooms": "c670d3e963fbe579",
-    "map": "5d11b480277d0e17",
+    "map": "251eee65aab63590",
     "lights": "615bf4be2354597d",
-    "entities": "dc93985bd53edb4c"
+    "entities": "cdf49b3e034b38c4"
   },
   "asteroid-1": {
     "structure": "365b9ee454d750b8",
@@ -89,7 +89,7 @@
   },
   "starbase-2": {
     "structure": "0b869664ecdbba72",
-    "tiles": "207e626f35602f3d",
+    "tiles": "89e546fe293373cf",
     "rooms": "e5e315e680faa4d7",
     "map": "ca5495e9d32af6a5",
     "lights": "da928ad3cdfb1862",
@@ -149,7 +149,7 @@
     "rooms": "e617868598059da5",
     "map": "9118462f81d7c2d3",
     "lights": "84c6243fca26e940",
-    "entities": "5483edf330c87012"
+    "entities": "22df937e0410ede2"
   },
   "colony-5": {
     "structure": "37c7c75bc6affbdf",
@@ -157,7 +157,7 @@
     "rooms": "df4923edf0d3c330",
     "map": "da4a4e207e00cd8a",
     "lights": "1e0d2a985c88d597",
-    "entities": "78ff5f6e814e9b2c"
+    "entities": "587243bdfefc66a6"
   },
   "player_ship-1": {
     "structure": "d110ae29238c2fb8",
@@ -181,7 +181,7 @@
     "rooms": "6183e8d338619c38",
     "map": "6ac187c86734a8df",
     "lights": "ef910fc6bfc18ae2",
-    "entities": "8b28f7d9e1b6ce95"
+    "entities": "5d663a003efbb9b1"
   },
   "player_ship-4": {
     "structure": "b1019094bd7f51da",
@@ -197,11 +197,11 @@
     "rooms": "c670d3e963fbe579",
     "map": "ebd5266a38e8f4ca",
     "lights": "615bf4be2354597d",
-    "entities": "d3b3d15caef4e0d5"
+    "entities": "ca8399c77d4edca6"
   },
   "derelict-nav_unit": {
     "structure": "5e1cbf605b8b7b7b",
-    "tiles": "e74eef675abf01cf",
+    "tiles": "e3f1949c8f8af773",
     "rooms": "db3cc3d5417c8d60",
     "map": "16b11e320cd69fbf",
     "lights": "c42866a4de637dce",
@@ -209,11 +209,11 @@
   },
   "derelict-enemy_cap_2": {
     "structure": "c6ab45f6ee35ccd4",
-    "tiles": "1f1f1b52dfa4f604",
+    "tiles": "09a2c223245930d7",
     "rooms": "a9cb5db14b0613c3",
     "map": "950d2ed75f85f14b",
     "lights": "0cd441a16e364bf7",
-    "entities": "b2ed1c691baf9b69"
+    "entities": "f13cfbe17d8370f3"
   },
   "starbase-no_enemies": {
     "structure": "dbf6b3cdada4fa47",
@@ -221,7 +221,7 @@
     "rooms": "e5b15ca4714e2572",
     "map": "cf8c914e58a87363",
     "lights": "f6b46d224cc2c40e",
-    "entities": "d8a7aa4397366a9d"
+    "entities": "c0a7e60b81d6e717"
   },
   "asteroid-three_items": {
     "structure": "9487bea9313a161c",
@@ -237,15 +237,15 @@
     "rooms": "936045b9cc507cea",
     "map": "9118462f81d7c2d3",
     "lights": "edba747b4eb9e0e8",
-    "entities": "d313a87a79294262"
+    "entities": "61a22bec80ba9933"
   },
   "derelict-small_map": {
-    "structure": "2e822478c1ab99b6",
-    "tiles": "d81aff7d54f7f30c",
+    "structure": "20a20a1e0845512a",
+    "tiles": "33680d66963367a7",
     "rooms": "878fe6f842f9ff6e",
-    "map": "f5fd1250c5fb0ae8",
+    "map": "c02f398db141d794",
     "lights": "fd52ddb69b3382c8",
-    "entities": "a4f3c0219b1f917a"
+    "entities": "747c005347d96bc8"
   },
   "asteroid-small_map": {
     "structure": "6dedeaf6a4b45eef",
@@ -257,7 +257,7 @@
   },
   "derelict-respawned": {
     "structure": "7752337bcf6b22fe",
-    "tiles": "b81bb00e38a86b6f",
+    "tiles": "e75d0ef2d942f852",
     "rooms": "6183e8d338619c38",
     "map": "5bcaef4ac07267c2",
     "lights": "ef910fc6bfc18ae2",

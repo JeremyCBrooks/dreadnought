@@ -4,7 +4,7 @@ import random
 
 import numpy as np
 
-from game.entity import Entity, Fighter
+from tests.conftest import make_creature
 from world import tile_types
 from world.game_map import GameMap
 
@@ -190,23 +190,15 @@ class TestScorchMarks:
 class TestBloodstains:
     def test_places_stains_near_enemies(self):
         """Some floor tiles near enemies should get reddish tints."""
-        from world.dungeon_gen.cosmetics import _place_bloodstains
+        from world.dungeon_gen.cosmetics import place_bloodstains
 
         gm = _make_ship_map()
         rng = random.Random(42)
         for i in range(5):
-            enemy = Entity(
-                x=10 + i * 3,
-                y=10,
-                name="Alien",
-                char="A",
-                color=(255, 0, 0),
-                blocks_movement=True,
-                fighter=Fighter(hp=5, max_hp=5, defense=0, power=1),
-            )
+            enemy = make_creature(x=10 + i * 3, y=10, ai_config={"temperament": "hostile"})
             gm.entities.append(enemy)
 
-        _place_bloodstains(gm, rng, tile_types.floor)
+        place_bloodstains(gm, rng, tile_types.floor)
 
         floor_tid = int(tile_types.floor["tile_id"])
         found_red = False
@@ -227,30 +219,29 @@ class TestBloodstains:
 
     def test_no_stains_at_zero_damage(self):
         """damage_level=0 should place no bloodstains."""
-        from world.dungeon_gen.cosmetics import _place_bloodstains
+        from world.dungeon_gen.cosmetics import place_bloodstains
 
         gm = _make_ship_map()
         rng = random.Random(42)
         for i in range(5):
-            gm.entities.append(
-                Entity(
-                    x=10 + i * 3,
-                    y=10,
-                    name="Alien",
-                    char="A",
-                    color=(255, 0, 0),
-                    blocks_movement=True,
-                    fighter=Fighter(hp=5, max_hp=5, defense=0, power=1),
-                )
-            )
+            gm.entities.append(make_creature(x=10 + i * 3, y=10, ai_config={"temperament": "hostile"}))
 
         floor_tid = int(tile_types.floor["tile_id"])
         is_floor = gm.tiles["tile_id"] == floor_tid
         orig_fg = gm.tiles["light"]["fg"][is_floor].copy()
 
-        _place_bloodstains(gm, rng, tile_types.floor, damage_level=0.0)
+        place_bloodstains(gm, rng, tile_types.floor, damage_level=0.0)
 
         assert np.array_equal(gm.tiles["light"]["fg"][is_floor], orig_fg)
+
+    def test_none_around_those_who_mean_no_harm(self):
+        from world.dungeon_gen.cosmetics import place_bloodstains
+
+        gm = _make_ship_map()
+        gm.entities += [make_creature(x=10 + i * 3, y=10, ai_config={"temperament": "docile"}) for i in range(5)]
+        before = gm.tiles.copy()
+        place_bloodstains(gm, random.Random(42), tile_types.floor)
+        assert np.array_equal(gm.tiles, before)
 
 
 class TestDamageLevelScaling:

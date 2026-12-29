@@ -217,22 +217,31 @@ def _place_scorch_marks(
                         bg[c] = max(0, int(bg[c]) - int(darken * 0.6))
 
 
-def _place_bloodstains(
+def hull_damage_level(game_map: GameMap) -> float:
+    """How battered the hull is, from 0 (whole) to 1 (three breaches or more)."""
+    return min(1.0, len(game_map.hull_breaches) / 3.0)
+
+
+def place_bloodstains(
     game_map: GameMap,
     rng: random.Random,
     floor_tile: np.ndarray,
     damage_level: float = 1.0,
 ) -> None:
-    """Place dark reddish floor stains near enemy spawn positions.
+    """Stain the deck around creatures that attack on sight: they have been at it before.
 
-    *damage_level* scales the chance each enemy gets stains.
+    *damage_level* scales the chance each of them gets stains. Call it once
+    the creatures have moved in. The deck around a sealed room is left alone,
+    since blood there is a clue (see data.seals).
     """
+    from game.creatures import temperament_of
+    from game.helpers import chebyshev
+    from world.dungeon_gen.seals import CLUE_RANGE
+
     if damage_level <= 0:
         return
     floor_tid = int(floor_tile["tile_id"])
-    enemies = [e for e in game_map.entities if e.blocks_movement and getattr(e, "fighter", None)]
-    if not enemies:
-        return
+    enemies = [e for e in game_map.entities if e.ai is not None and temperament_of(e).attacks_on_sight]
 
     stain_chars = [ord("."), ord(","), ord("'"), ord("`")]
     stain_chance = 0.6 * damage_level
@@ -247,6 +256,8 @@ def _place_bloodstains(
             if not game_map.in_bounds(nx, ny):
                 continue
             if int(game_map.tiles["tile_id"][nx, ny]) != floor_tid:
+                continue
+            if game_map.seal is not None and chebyshev(nx, ny, *game_map.seal.door) <= CLUE_RANGE:
                 continue
             # Dark red tint
             red = rng.randint(100, 140)
@@ -268,13 +279,11 @@ def _apply_ship_cosmetics(
 ) -> None:
     """Apply cosmetic variation scaled by damage (hull breach count).
 
-    0 breaches = pristine (subtle patina, no debris/stains).
-    3 breaches = fully wrecked (heavy patina, lots of debris/stains).
+    0 breaches = pristine (subtle patina, no debris).
+    3 breaches = fully wrecked (heavy patina, lots of debris).
     """
-    breach_count = len(game_map.hull_breaches)
-    damage_level = min(1.0, breach_count / 3.0)
+    damage = hull_damage_level(game_map)
 
-    _apply_hull_patina(game_map, rng, wall_tile, damage_level)
-    _scatter_floor_debris(game_map, rng, floor_tile, damage_level)
+    _apply_hull_patina(game_map, rng, wall_tile, damage)
+    _scatter_floor_debris(game_map, rng, floor_tile, damage)
     _place_scorch_marks(game_map, rng, floor_tile, wall_tile)
-    _place_bloodstains(game_map, rng, floor_tile, damage_level)

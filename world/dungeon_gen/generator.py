@@ -8,7 +8,7 @@ import numpy as np
 
 from world import tile_types
 from world.dungeon_gen.basic_layouts import _generate_fallback, _generate_organic, _generate_standard
-from world.dungeon_gen.cosmetics import _apply_ship_cosmetics
+from world.dungeon_gen.cosmetics import _apply_ship_cosmetics, hull_damage_level, place_bloodstains
 from world.dungeon_gen.doors import _place_doors
 from world.dungeon_gen.hull import (
     _convert_hull_to_space,
@@ -175,6 +175,9 @@ def generate_dungeon(
         _populate_rooms(
             game_map, rooms[1:], creature_rng, max_enemies, max_total_enemies, exit_pos, loc_type, depth, community
         )
+        if profile.has_hull:
+            stains_rng = random.Random(f"stains:{seed}" if seed is not None else None)
+            place_bloodstains(game_map, stains_rng, floor_tile, hull_damage_level(game_map))
 
     game_map.invalidate_hazards()
     return game_map, rooms, exit_pos
