@@ -184,7 +184,7 @@ class Ship:
         if not rooms:
             return
 
-        from game.helpers import find_drop_tile
+        from game.helpers import find_drop_tile, lay_at
 
         # Pick the cargo-hold room, falling back to the first room.
         room = next((r for r in rooms if r.label == "cargo"), rooms[0])
@@ -207,12 +207,10 @@ class Ship:
             if tile is None:
                 # No space at all - leave remaining items in cargo.
                 break
-            item.x, item.y = tile
-            game_map.entities.append(item)
+            lay_at(item, game_map, tile)
             placed += 1
 
         del self.cargo[:placed]
-        game_map.invalidate_entity_index()
 
     @staticmethod
     def floor_items(game_map: GameMap) -> list[Entity]:

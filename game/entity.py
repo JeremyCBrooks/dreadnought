@@ -117,5 +117,10 @@ class Entity:
             return True
         return len(self.inventory) < self.max_inventory
 
+    def come_to_rest(self) -> None:
+        """Stop drifting, and let go of any rush of air it was caught in."""
+        self.drifting, self.drift_direction = False, (0, 0)
+        self.decompression_moves, self.decompression_direction = 0, (0, 0)
+
     def __repr__(self) -> str:
         return f"Entity({self.name!r} @{self.x},{self.y} '{self.char}')"

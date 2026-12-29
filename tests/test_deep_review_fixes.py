@@ -343,3 +343,222 @@ class TestGameOverPrompt:
         assert state.needs_animation
         assert "Press Enter" in text()
         assert not state.needs_animation
+
+
+# ---------------------------------------------------------------------------
+# 8. The rush of air spares nobody but what is bolted down
+# ---------------------------------------------------------------------------
+
+
+def _breached_corridor(*things: Entity):
+    """A corridor along y=2 with a hole at its right-hand end, about to lose its air with *things* in it."""
+    game_map = make_arena(14, 5)
+    game_map.tiles[1:13, 1] = tile_types.wall
+    game_map.tiles[1:13, 3] = tile_types.wall
+    game_map.recalculate_hazards()
+    player = Entity(x=1, y=2, name="Player", fighter=Fighter(10, 10, 0, 1))
+    game_map.entities += [player, *things]
+    engine = MockEngine(game_map, player, environment={"vacuum": 1})
+    game_map.tiles[12, 2] = tile_types.hull_breach
+    game_map.tiles[13, 2] = tile_types.space
+    game_map.has_space = True
+    game_map.hull_breaches.append((12, 2))
+    game_map.invalidate_hazards()
+    game_map.recalculate_hazards()
+    return engine
+
+
+class TestWhoIsDraggedOut:
+    @staticmethod
+    def _dragged(species: str) -> bool:
+        from game.turn import _process_decompression
+
+        creature = build_enemy(enemy_by_name(species), 6, 2, random.Random(0))
+        engine = _breached_corridor(creature)
+        _process_decompression(engine)
+        return (creature.x, creature.y) != (6, 2)
+
+    @pytest.mark.parametrize("species", ["Trader", "Medic Drone", "Hermit", "Colonist", "Ship's Cat", "Security Drone"])
+    def test_whoever_stands_there_is(self, species):
+        assert self._dragged(species)
+
+    @pytest.mark.parametrize("species", ["Sentry Turret", "Brood Mother"])
+    def test_what_is_mounted_or_fused_in_place_is_not(self, species):
+        assert not self._dragged(species)
+
+    def test_a_disguised_creature_holds_on_like_the_furnishing_it_plays(self):
+        from data.interactables import FLOOR_INTERACTABLES
+        from game.creatures import disguise_as
+        from game.turn import _process_decompression
+
+        mimic = build_enemy(enemy_by_name("Scrap Mimic"), 6, 2, random.Random(0))
+        disguise_as(mimic, FLOOR_INTERACTABLES[0])
+        engine = _breached_corridor(mimic)
+        _process_decompression(engine)
+        assert (mimic.x, mimic.y) == (6, 2)
+
+
+# ---------------------------------------------------------------------------
+# 9. Two rooms can lose their air at once
+# ---------------------------------------------------------------------------
+
+
+class TestTwoRoomsVentingAtOnce:
+    """An airless corridor with a room above and a room below, each behind a door and with someone in it."""
+
+    def _opened(self, *doors: tuple[int, int]) -> list[bool]:
+        from game.turn import _process_decompression
+
+        game_map = make_arena(12, 12)
+        game_map.tiles[:, 4] = tile_types.wall
+        game_map.tiles[:, 6] = tile_types.wall
+        game_map.tiles[5, 4] = game_map.tiles[5, 6] = tile_types.door_closed
+        game_map.open_hull_breach(1, 5)
+        game_map.recalculate_hazards()
+        player = Entity(x=9, y=5, name="Player", fighter=Fighter(10, 10, 0, 1))
+        above, below = (build_enemy(enemy_by_name("Colonist"), 5, y, random.Random(0)) for y in (2, 8))
+        game_map.entities += [player, above, below]
+        for door in doors:  # with the hazards worked out in between, as every frame drawn does
+            game_map.tiles[door] = tile_types.door_open
+            game_map.invalidate_hazards()
+            game_map.recalculate_hazards()
+        _process_decompression(MockEngine(game_map, player, environment={"vacuum": 1}))
+        return [(above.x, above.y) != (5, 2), (below.x, below.y) != (5, 8)]
+
+    def test_both_are_dragged_out(self):
+        assert self._opened((5, 4), (5, 6)) == [True, True]
+
+    def test_a_room_still_shut_keeps_its_air(self):
+        assert self._opened((5, 4)) == [True, False]
+
+
+# ---------------------------------------------------------------------------
+# 10. A creature dies the same way whatever kills it
+# ---------------------------------------------------------------------------
+
+
+def _beaten(engine, creature) -> None:
+    from game.actions import _apply_damage_and_death
+
+    _apply_damage_and_death(engine, engine.player, creature, 99)
+
+
+def _suffocated(engine, creature) -> None:
+    from game.environment import apply_environment_tick_entity
+
+    engine.environment = {"gas": 1}
+    creature.fighter.hp = 1
+    apply_environment_tick_entity(engine, creature)
+
+
+def _crushed(engine, creature) -> None:
+    from game.turn import _process_decompression
+
+    creature.fighter.hp = 0
+    _process_decompression(engine)
+
+
+def _blown_up(engine, creature) -> None:
+    from game.creatures import detonate
+
+    detonate(engine, creature)
+
+
+class TestEveryDeathIsTheSame:
+    def _killed(self, kill):
+        game_map = make_arena(20, 20)
+        player = Entity(x=2, y=2, name="Player", fighter=Fighter(20, 20, 0, 1))
+        breacher = build_enemy(enemy_by_name("Breacher"), 10, 10, random.Random(0))
+        breacher.inventory = [build_item_entity(MEDKIT), build_item_entity(NAV_UNIT)]
+        bystander = build_enemy(enemy_by_name("Warden"), 11, 10, random.Random(0))
+        game_map.entities += [player, breacher, bystander]
+        engine = MockEngine(game_map, player)
+        kill(engine, breacher)
+        return engine, breacher, bystander
+
+    @pytest.mark.parametrize("kill", [_beaten, _suffocated, _crushed, _blown_up])
+    def test_what_it_leaves(self, kill):
+        engine, breacher, bystander = self._killed(kill)
+        game_map = engine.game_map
+        assert breacher not in game_map.entities and breacher.fighter.hp == 0
+        assert {"Med-kit", "Navigation Unit"} <= {e.name for e in game_map.entities if e.item}
+        plain = int(tile_types.floor["light"]["ch"])
+        assert (game_map.tiles["light"]["ch"][9:12, 9:12] != plain).any(), "no gore"
+        assert bystander.fighter.hp < bystander.fighter.max_hp, "its charges did not go off"
+        assert game_map.get_blocking_entity(10, 10) is None
+
+    def test_one_blast_setting_off_another_kills_each_once(self):
+        from game.turn import _process_decompression
+
+        game_map = make_arena(20, 20)
+        player = Entity(x=2, y=2, name="Player", fighter=Fighter(20, 20, 0, 1))
+        pair = [build_enemy(enemy_by_name("Breacher"), x, 10, random.Random(0)) for x in (10, 11)]
+        for breacher in pair:
+            breacher.fighter.hp = 0
+            breacher.inventory = [build_item_entity(MEDKIT)]
+        game_map.entities += [player, *pair]
+        engine = MockEngine(game_map, player)
+        _process_decompression(engine)
+        assert [e.name for e in game_map.entities if e.item] == ["Med-kit"] * 2
+        assert not any(b in game_map.entities for b in pair)
+        assert sum("crushed" in text for text, _ in engine.message_log.messages) == 2
+
+    def test_lost_to_space_it_leaves_no_blood_and_harms_nobody(self):
+        from game.turn import lose_to_space
+
+        engine, breacher, bystander = self._killed(lose_to_space)
+        assert breacher not in engine.game_map.entities and breacher.fighter.hp == 0
+        assert bystander.fighter.hp == bystander.fighter.max_hp
+        assert "Navigation Unit" in {e.name for e in engine.game_map.entities if e.item}
+
+
+# ---------------------------------------------------------------------------
+# 11. An item put down lies still
+# ---------------------------------------------------------------------------
+
+
+class TestItemsComeToRest:
+    @staticmethod
+    def _adrift() -> Entity:
+        item = build_item_entity(MEDKIT)
+        item.drifting, item.drift_direction = True, (1, 0)
+        item.decompression_moves, item.decompression_direction = 3, (1, 0)
+        return item
+
+    @staticmethod
+    def _is_still(item: Entity) -> bool:
+        return not item.drifting and item.decompression_moves == 0
+
+    @pytest.mark.parametrize("reloaded", [False, True])
+    def test_cargo_swept_up_while_adrift_survives_the_next_visit(self, reloaded):
+        from game.turn import advance_turn
+
+        engine, _ = new_game(1)
+        engine.ship.add_cargo(self._adrift())
+        if reloaded:
+            engine = _reload(engine)
+        enter_ship(engine)
+        for _ in range(3):
+            advance_turn(engine)
+        assert "Med-kit" in [e.name for e in engine.game_map.entities if e.item]
+
+    def test_dropped_from_the_pack(self):
+        from game.actions import DropAction
+
+        game_map = make_arena(10, 10)
+        player = Entity(x=2, y=2, name="Player", fighter=Fighter(10, 10, 0, 1))
+        item = self._adrift()
+        player.inventory.append(item)
+        game_map.entities.append(player)
+        assert DropAction(0).perform(MockEngine(game_map, player), player)
+        assert item in game_map.entities and self._is_still(item)
+
+    def test_dropped_by_the_dying(self):
+        from game.helpers import drop_belongings
+
+        game_map = make_arena(10, 10)
+        creature = build_enemy(enemy_by_name("Pirate"), 5, 5, random.Random(0))
+        item = self._adrift()
+        creature.inventory = [item]
+        drop_belongings(creature, game_map)
+        assert item in game_map.entities and self._is_still(item)

@@ -166,6 +166,9 @@ class GameMap:
                 if old_vacuum is None:
                     old_vacuum = self._empty_bool_grid()
                 newly_exposed = new_vacuum & ~old_vacuum
+                if self.pending_decompression is not None:
+                    # Another room was opened before the turn could deal with it: both lose their air.
+                    newly_exposed |= self.pending_decompression["newly_exposed"] & new_vacuum
                 if np.any(newly_exposed):
                     self.pending_decompression = {
                         "newly_exposed": newly_exposed,

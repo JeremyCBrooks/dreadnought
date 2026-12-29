@@ -193,6 +193,14 @@ def find_drop_tile(game_map: GameMap, x: int, y: int) -> tuple[int, int] | None:
     return None
 
 
+def lay_at(item: Entity, game_map: GameMap, spot: tuple[int, int]) -> None:
+    """Put *item* on the map at *spot*, lying still however it was moving when it was last out there."""
+    item.x, item.y = spot
+    item.come_to_rest()
+    game_map.entities.append(item)
+    game_map.invalidate_entity_index()
+
+
 def drop_all_inventory(entity: Entity, game_map: GameMap) -> None:
     """Drop all inventory items at or near entity's position.
 
@@ -204,8 +212,7 @@ def drop_all_inventory(entity: Entity, game_map: GameMap) -> None:
         if tile is None:
             break
         entity.inventory.remove(item)
-        item.x, item.y = tile
-        game_map.entities.append(item)
+        lay_at(item, game_map, tile)
 
 
 def is_mission_item(item: Entity) -> bool:
@@ -238,11 +245,7 @@ def put_down(item: Entity, game_map: GameMap, x: int, y: int) -> bool:
     spot = find_drop_tile(game_map, x, y) or nearest_walkable(game_map, x, y)
     if spot is None:
         return False
-    item.x, item.y = spot
-    item.drifting, item.drift_direction = False, (0, 0)
-    item.decompression_moves, item.decompression_direction = 0, (0, 0)
-    game_map.entities.append(item)
-    game_map.invalidate_entity_index()
+    lay_at(item, game_map, spot)
     return True
 
 

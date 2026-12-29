@@ -370,11 +370,9 @@ def tend_brood(engine: Engine, mother: Entity) -> None:
 
 def detonate(engine: Engine, creature: Entity) -> None:
     """Blow the creature up where it stands, taking everything beside it along."""
-    creature.fighter.hp = 0
-    if creature in engine.game_map.entities:
-        engine.game_map.entities.remove(creature)
-    engine.game_map.invalidate_entity_index()
-    release_death_effect(engine, creature)
+    from game.death import die
+
+    die(engine, creature)
 
 
 def split(engine: Engine, creature: Entity) -> None:

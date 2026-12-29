@@ -5,6 +5,7 @@ from __future__ import annotations
 from functools import partial
 from typing import TYPE_CHECKING
 
+from game.death import die
 from game.environment import (
     CLING_DAMAGE,
     apply_environment_tick,
@@ -64,13 +65,9 @@ def lose_to_space(engine: Engine, entity: Entity) -> None:
     map (boarding pirates) decide who is still a threat by HP. A loose
     mission item is never lost: it fetches up on the nearest floor.
     """
-    from game.helpers import drop_belongings, is_mission_item, put_down
+    from game.helpers import is_mission_item, put_down
 
-    if entity.fighter is not None:
-        entity.fighter.hp = 0
-    drop_belongings(entity, engine.game_map)
-    if entity in engine.game_map.entities:
-        engine.game_map.entities.remove(entity)
+    die(engine, entity, adrift=True)
     if is_mission_item(entity) and put_down(entity, engine.game_map, entity.x, entity.y):
         engine.message_log.add_message(f"The {entity.name} snags on the wreckage and is dragged back aboard.", _GREY)
 
@@ -96,14 +93,12 @@ def _process_decompression(engine: Engine) -> None:
             game_map.pull_directions = None
 
     for entity in list(game_map.entities):
-        if entity is engine.player:
+        # One that went off as it died may already have finished another.
+        if entity is engine.player or entity not in game_map.entities:
             continue
         if entity.fighter and entity.fighter.hp <= 0:
-            from game.helpers import drop_belongings
-
             engine.message_log.add_message(f"The {entity.name} is crushed by the decompression!", _GREY)
-            drop_belongings(entity, game_map)
-            game_map.entities.remove(entity)
+            die(engine, entity)
 
 
 def _catch_the_edge(engine: Engine) -> bool:

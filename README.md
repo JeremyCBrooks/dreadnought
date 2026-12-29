@@ -164,6 +164,7 @@ game/
   epitaph.py                     How the player dies, and what the death screen says
   loadout.py                     2-slot equipment system
   suit.py                        Suit stats and resistance pools
+  death.py                       What a dying creature leaves behind, whatever killed it
   gore.py                        Death gore placement
   helpers.py                     Shared helpers (distance, LOS, doors, drop, melee power)
   ship.py                        Ship data (fuel, hull, cargo, nav units)

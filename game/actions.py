@@ -72,18 +72,9 @@ def _apply_damage_and_death(
         else:
             if attacker is engine.player or engine.game_map.visible[target.x, target.y]:
                 engine.message_log.add_message(f"The {target.name} is destroyed!", ENEMY_DEATH)
-            if target.inventory:
-                from game.helpers import drop_belongings
+            from game.death import die
 
-                drop_belongings(target, engine.game_map)
-            from game.gore import place_death_gore
-
-            place_death_gore(engine.game_map, target)
-            if target in engine.game_map.entities:
-                engine.game_map.entities.remove(target)
-            from game.creatures import release_death_effect
-
-            release_death_effect(engine, target)
+            die(engine, target)
 
 
 def _attack_message(
@@ -324,9 +315,9 @@ class DropAction(Action):
 
             if entity.fighter:
                 recalc_melee_power(entity)
-        item.x, item.y = tile
-        engine.game_map.entities.append(item)
-        engine.game_map.invalidate_entity_index()
+        from game.helpers import lay_at
+
+        lay_at(item, engine.game_map, tile)
         engine.message_log.add_message(f"You drop the {item.name}.", NEUTRAL)
         return 1
 

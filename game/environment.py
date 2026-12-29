@@ -127,6 +127,15 @@ def _bfs_decompression_reach(
     return dist
 
 
+def _can_be_dragged(entity: Entity) -> bool:
+    """True for loose items and for creatures, unless they are fixed in place or pass for something that is."""
+    from game.creatures import is_disguised
+
+    if entity.fighter is None:
+        return entity.item is not None
+    return not is_disguised(entity) and (entity.ai_config or {}).get("move_speed") != 0
+
+
 def trigger_decompression(
     engine: Engine,
     breach_sources: list[tuple[int, int]],
@@ -160,11 +169,7 @@ def trigger_decompression(
 
     tagged = 0
     for entity in list(game_map.entities):
-        # Skip interactables (consoles, switches, etc.)
-        if entity.interactable:
-            continue
-        # Must be a fighter or loose item
-        if not entity.fighter and not entity.item:
+        if not _can_be_dragged(entity):
             continue
         # Skip entities already in vacuum (no pressure differential)
         if vacuum_overlay is not None and vacuum_overlay[entity.x, entity.y] and not newly_exposed[entity.x, entity.y]:
@@ -401,13 +406,6 @@ def apply_environment_tick_entity(engine: Engine, entity: Entity) -> None:
             f"The {entity.name} succumbs to the environment!",
             NEUTRAL,
         )
-        from game.gore import place_death_gore
-        from game.helpers import drop_belongings
+        from game.death import die
 
-        drop_belongings(entity, engine.game_map)
-        place_death_gore(engine.game_map, entity)
-        if entity in engine.game_map.entities:
-            engine.game_map.entities.remove(entity)
-        from game.creatures import release_death_effect
-
-        release_death_effect(engine, entity)
+        die(engine, entity)
